@@ -1,4 +1,5 @@
-export const currency = '' // Approved ISO currency code
+const code=import.meta.env?.VITE_STORE_CURRENCY?.toUpperCase()
+export const currency = /^[A-Z]{3}$/.test(code||'') ? code : ''
 export const instagram = 'https://www.instagram.com/hbeecollections/'
 export const phone = '+234 813 672 9146'
 export const call = 'tel:'+phone.replaceAll(' ','')

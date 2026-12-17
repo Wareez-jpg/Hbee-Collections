@@ -1,13 +1,18 @@
 import React, {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ArrowRight, ArrowLeft, Search, Heart, ShoppingBag, Menu, X, Check, Plus, Minus, Sparkles} from 'lucide-react'
-import {products, categories, findProduct, limit} from './catalogue'
+import {products as samples, limit} from './catalogue'
 import './style.css'
+import ProductAdmin from './ProductAdmin'
+import {useCatalogue,usePhoto,configured} from './productStore'
 import Finder from './Finder.jsx'
 import {priceLabel} from './finder.js'
 import {instagram,whatsapp,phone,call,caption} from './shopSettings'
 
 function Photo({product:p}) {
+  const photo=usePhoto(p.photo_path)
+  if(p.photo_path) return photo?.src ? <img className="photo" src={photo.src} alt={p.name}/> :
+    <div className="photo" style={{background:'var(--champagne)'}}>{photo?.error?'Photo unavailable':'Loading…'}</div>
   return p.image ? <img className="photo" src={p.image} alt={p.name}/> :
     <div className="photo" role="img" aria-label={p.name} style={{backgroundPosition:p.tile}}/>
 }
@@ -27,6 +32,9 @@ function useStored(name, fallback){
 function App(){
   const [route,go] = useState(location.hash.slice(1))
   const [page,id] = route.split('/')
+  const {products,loading,error:catalogueError}=useCatalogue(samples,route)
+  const categories=[...new Set(products.map(p=>p.category))]
+  const findProduct=key=>products.find(p=>p.id===key)
   const [menu,setMenu] = useState(false)
   const [query,search] = useState('')
   const [cart,setCart] = useStored('hbee-cart',{})
@@ -45,7 +53,7 @@ function App(){
     window.addEventListener('hashchange',navigate)
     return ()=>window.removeEventListener('hashchange',navigate)
   },[])
-  const items = products.filter(p=>p.demo && cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}))
+  const items = products.filter(p=>!configured && p.demo && cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id]}))
   const count = items.reduce((n,item)=>n+item.qty,0)
   function change(key,qty){
     sessionStorage.removeItem('attempt')
@@ -81,7 +89,11 @@ function App(){
       {enquire&&<button onClick={()=>enquire(p)}>Ask about this piece</button>}
     </article>)}</div>
   }
+  if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/></header><ProductAdmin/></>
   function content(){
+    if(loading)return <p className="wrap">Loading products…</p>
+    if(catalogueError)return <p className="wrap" role="alert">Catalogue unavailable. Check the development project settings.</p>
+    if(!products.length && (!page||page==='shop'))return <p className="wrap">No published products yet.</p>
     if(!page) return <>
       <section className="hero"><div>
         <h1>Jewellery for you,<br/><i>Queens.</i></h1>
@@ -106,12 +118,13 @@ function App(){
       </section>
     }
     const p = findProduct(id)
+    if(page==='product' && !p)return <p className="wrap">Piece unavailable. <a href="#shop">Back to shop →</a></p>
     if(page==='product' && p) return <section className="wrap detail">
       <a className="inline" href="#shop"><ArrowLeft size={18}/> Back to shop</a>
       <div className="split"><Photo product={p}/><div>
         <small>{p.demo?'Demo piece · ':''}{p.category}</small><h2>{p.name}</h2>
         <p>{p.description}</p><p>{priceLabel(p)}</p>
-        <div className="actions">{p.demo?<button className="button" disabled={cart[id]>=limit} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
+        <div className="actions">{p.demo&&!configured?<button className="button" disabled={cart[id]>=limit} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
         {cart[id]>=limit?'Demo limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:null}{favourite(p)}</div>
       </div></div></section>
     if(page==='confirmation' && receipt) return <section className="wrap narrow success">
@@ -150,7 +163,7 @@ function App(){
         <a className="icon" href="#bag" aria-label={'Bag, '+count}><ShoppingBag/>{count>0&&<b>{count}</b>}</a>
       </div>
     </header>
-    <Finder route={route} product={page==='product'?findProduct(id):null} cards={cards}/>
+    <Finder products={products} route={route} product={page==='product'?findProduct(id):null} cards={cards}/>
     <main>{content()}</main>
     <footer>
       <Brand/>
@@ -163,5 +176,3 @@ function App(){
   </>
 }
 createRoot(document.getElementById('root')).render(<App/>)
-
-

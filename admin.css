@@ -1,0 +1,19 @@
+.admin{margin-top:20px;max-width:570px}
+.admin .row{margin-bottom:12px;gap:10px}
+.admin .row>*{min-height:44px;display:flex;align-items:center}
+.admin button{text-align:left}
+.admin .button{width:auto;padding:0 16px;gap:6px}
+.admin .secondary{background:transparent;border:1px solid var(--line)}
+.admin fieldset{margin:0;padding:0;border:0;min-width:0}
+.admin label{display:grid;gap:6px;margin:16px 0;font-size:14px;font-weight:600;min-width:0}
+.admin :is(input,select,textarea){width:100%;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);padding:12px;font:16px var(--sans);min-height:48px}
+.admin :is(input,select,textarea):focus-visible,.upload:focus-within{outline:2px solid #93661c}
+.admin .pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.admin .upload,.admin .productRow{display:flex;align-items:center;gap:14px;width:100%;padding:14px 0;border-bottom:1px solid var(--line);position:relative;overflow-wrap:anywhere}
+.admin .productRow span:nth-child(2){flex:1}
+.admin .upload input{position:absolute;inset:0;height:100%;opacity:0;cursor:pointer}
+.admin img,.admin .placeholder{width:76px;aspect-ratio:1;object-fit:cover;border-radius:10px;background:var(--champagne);display:grid;place-items:center}
+.admin .upload img,.admin .upload .placeholder{width:106px}
+.admin small{display:block;margin-top:4px;font-weight:400;font-size:13px}
+.admin [role=alert]{color:#93291f}
+.admin .button:disabled{opacity:.6}

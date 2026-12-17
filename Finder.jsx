@@ -32,7 +32,7 @@ function Enquiry({topic,product,back}){
   </div>
 }
 
-export default function Finder({cards,product,route}){
+export default function Finder({cards,products,product,route}){
   const modal=useRef(null)
   const body=useRef(null)
   const [result,setResult]=useState(null)
@@ -43,7 +43,7 @@ export default function Finder({cards,product,route}){
   function enquire(piece=single,topic='question'){setContact({product:piece,topic})}
   function ask(value,label=value,state=result?.state){
     if(!value.trim()) return
-    const reply=respond(value,state)
+    const reply=respond(value,state,products)
     type('')
     if(reply.topic) return enquire(single,reply.topic)
     setRequests(old=>[...old,label].slice(-3))

@@ -1,3 +1,7 @@
+# Stage 2 development
+
+See [Product admin setup and tests](STAGE2.md) for the hbee-dev migrations, test account and local commands. The guide below covers the original preview when Supabase is disconnected.
+
 # Hbee Collections local preview
 
 Use Node 24. Run `npm ci` on a new computer, then `npm run dev` in this folder. Open http://127.0.0.1:5186/ or http://127.0.0.1:5186/phone.html for a 390 × 844 frame. Stop with Ctrl+C. The frame tests width only. Check Safari and the Instagram browser on a real phone before launch.
@@ -42,5 +46,3 @@ Edit quickOptions in shopSettings.js to change the button labels. Keep the inten
 In catalogue.js, add approved styles (simple, bold, elegant), for (gift, everyday, occasion) and a short reason to each piece. Use a numeric price in major currency units and a positive integer stock for real recommendations. The preview lets customers explore labelled demos without inventory. Unknown prices never pass a budget. Setting a price does not enable live checkout.
 
 finder.js handles matching and budget comparisons locally. It recognises common phrases and a single numeric maximum. Unsupported details should go to Hbee. Finder.jsx handles the dialog and editable draft, finder.css controls its appearance and main.jsx supplies the shared cards. Run node finder.test.js for checks using temporary test values. No AI key or chat database is needed.
-
-
