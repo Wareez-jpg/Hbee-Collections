@@ -1,0 +1,80 @@
+import React,{useEffect,useRef,useState} from 'react'
+import {ArrowRight,ChevronLeft,ChevronRight,Pause,Play} from 'lucide-react'
+
+import {client,usePhoto} from './productStore'
+import {originals,initialSlides,readShow,gallery} from './slideshow'
+
+export function SlidePhoto({name,file}){
+  const original=originals[name]
+  const photo=usePhoto(file||original?null:name,gallery)
+  const [local,setLocal]=useState('')
+  useEffect(()=>{
+    if(!file)return
+    const url=URL.createObjectURL(file)
+    setLocal(url)
+    return ()=>URL.revokeObjectURL(url)
+  },[file])
+  if(original?.tile)return <div className="tile" role="img" aria-label={original.alt}
+    style={{backgroundPosition:original.tile}}/>
+  const src=original?.src||local||photo?.src
+  return src?<img src={src} alt={original?.alt||'Hbee Collections jewellery'}/>:
+    <span className="slidePlaceholder">{photo?.error?'Photo unavailable':''}</span>
+}
+
+export default function Hero(){
+  const [slides,setSlides]=useState(client?[]:initialSlides)
+  useEffect(()=>{
+    if(!client)return
+    let active=true
+    async function refresh(){
+      try{
+        const show=await readShow()
+        if(active)setSlides(show.slides)
+      }catch{if(active)setSlides(current=>current.length?current:initialSlides)}
+    }
+    refresh()
+    window.addEventListener('focus',refresh)
+    return ()=>{active=false;window.removeEventListener('focus',refresh)}
+  },[])
+  return <Carousel key={slides.join(',')} slides={slides}/>
+}
+
+function Carousel({slides}){
+  const [index,setIndex]=useState(0)
+  const [paused,setPaused]=useState(false)
+  const start=useRef(null)
+  function step(direction){
+    setIndex(i=>(i+direction+slides.length)%slides.length)
+  }
+  useEffect(()=>{
+    if(paused || slides.length<2)return
+    const timer=setInterval(()=>{if(!document.hidden)step(1)},5500)
+    return ()=>clearInterval(timer)
+  },[paused,slides.length])
+  function swipe(event){
+    if(slides.length<2 || !start.current)return
+    const end=event.changedTouches[0]
+    const distance=end.clientX-start.current.clientX
+    if(Math.abs(distance)>45 && Math.abs(distance)>Math.abs(end.clientY-start.current.clientY))step(distance<0?1:-1)
+    start.current=null
+  }
+  return <section className="hero" aria-label="Hbee Collections" aria-roledescription="carousel"
+    onTouchStart={e=>start.current=e.touches[0]} onTouchEnd={swipe}>
+    {slides.map((slide,i)=><div key={slide} aria-hidden={index!==i}
+      className={'scene '+(i===index?'current':'')+(originals[slide]?.tile?' sample':'')}>
+      <SlidePhoto name={slide}/>
+    </div>)}
+    <div className="heroCopy">
+      <h1>Jewellery for<br/><i>everyone.</i></h1>
+      <a className="button" href="#shop">Shop the collection <ArrowRight size={19}/></a>
+    </div>
+    {slides.length>1 && <div className="slideTools">
+      <button aria-label="Previous photo" onClick={()=>step(-1)}><ChevronLeft/></button>
+
+      <button aria-label="Next photo" onClick={()=>step(1)}><ChevronRight/></button>
+      <button aria-label={paused?'Play slideshow':'Pause slideshow'} onClick={()=>setPaused(!paused)}>
+        {paused?<Play size={16}/>:<Pause size={16}/>}
+      </button>
+    </div>}
+  </section>
+}

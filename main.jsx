@@ -1,7 +1,10 @@
+import ShopMenu from './ShopMenu'
+import Hero from './Hero'
+import {section,shopLink,groupFor} from './collections'
 import React, {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ArrowRight, ArrowLeft, Search, Heart, ShoppingBag, Menu, X, Check, Plus, Minus, Sparkles} from 'lucide-react'
-import {products as samples, limit} from './catalogue'
+import {ArrowRight, ArrowLeft, Search, Heart, Menu, X, Check, Plus, Minus, Moon, Sun} from 'lucide-react'
+import {limit} from './catalogue'
 import './style.css'
 import ProductAdmin from './ProductAdmin'
 import {useCatalogue,usePhoto,configured} from './productStore'
@@ -29,10 +32,24 @@ function useStored(name, fallback){
   return [value,set]
 }
 
+function ThemeSwitch(){
+  const [dark,setDark]=useState(()=>document.documentElement.dataset.theme==='dark')
+  const label=dark?'Switch to light mode':'Switch to dark mode'
+  function toggle(){
+    const theme=dark?'light':'dark'
+    document.documentElement.dataset.theme=theme
+    try{localStorage.setItem('hbee-theme',theme)}catch{}
+    setDark(!dark)
+  }
+  return <button className="themeSwitch" aria-label={label} title={label} onClick={toggle}>
+    {dark?<Sun size={19}/>:<Moon size={18}/>}
+  </button>
+}
+
 function App(){
   const [route,go] = useState(location.hash.slice(1))
   const [page,id] = route.split('/')
-  const {products,loading,error:catalogueError}=useCatalogue(samples,route)
+  const {products,loading,error:catalogueError}=useCatalogue([],route)
   const categories=[...new Set(products.map(p=>p.category))]
   const findProduct=key=>products.find(p=>p.id===key)
   const [menu,setMenu] = useState(false)
@@ -89,32 +106,29 @@ function App(){
       {enquire&&<button onClick={()=>enquire(p)}>Ask about this piece</button>}
     </article>)}</div>
   }
-  if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/></header><ProductAdmin/></>
+  if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/><ThemeSwitch/></header><ProductAdmin/></>
   function content(){
     if(loading)return <p className="wrap">Loading products…</p>
-    if(catalogueError)return <p className="wrap" role="alert">Catalogue unavailable. Check the development project settings.</p>
-    if(!products.length && (!page||page==='shop'))return <p className="wrap">No published products yet.</p>
+    if(catalogueError)return <p className="wrap" role="alert">We couldn’t load the collection. Please try again.</p>
     if(!page) return <>
-      <section className="hero"><div>
-        <h1>Jewellery for you,<br/><i>Queens.</i></h1>
-        <a className="button" href="#shop">Shop the collection <ArrowRight size={19}/></a>
-      </div></section>
-      <section className="wrap">
+      {categories.length>0 && <section className="wrap">
         <div className="row"><h2>Shop by category</h2><a className="inline" href="#shop">Shop all <ArrowRight size={18}/></a></div>
-        <div className="grid">{categories.map(c=><a key={c} className="category" href={'#shop/'+c}>
+        <div className="grid">{categories.map(c=><a key={c} className="category" href={shopLink(c)}>
           <Photo product={products.find(p=>p.category===c)}/><span>{c} <ArrowRight size={20}/></span>
         </a>)}</div>
-      </section>
+      </section>}
     </>
     if(page==='saved') return <section className="wrap"><h2>Saved pieces</h2>
       {saved.some(findProduct)?cards(products.filter(p=>saved.includes(p.id))):<><p>Tap a heart in the shop to save a piece here.</p><a className="button" href="#shop">Explore the shop</a></>}</section>
     if(page==='shop'||page==='search'){
-      const list = products.filter(p=>(!id||p.category===id) && (p.name+' '+p.category+' '+p.description).toLowerCase().includes(query.trim().toLowerCase()))
+      const {group,category,matches}=section(route)
+      const list=products.filter(p=>matches(p) &&
+        [p.name,p.category,p.description,groupFor(p.collection)?.title].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
       return <section className="wrap" key={route}>
-        <h2>{id||'Shop all'}</h2>
+        {group && <small>{group.title}</small>}<h2>{category||'Shop All'}</h2>
         <label className="search"><Search/><input type="search" placeholder="Search jewellery" aria-label="Search jewellery" autoFocus={page==='search'} value={query} onChange={e=>search(e.target.value)}/></label>
-        <div className="filters">{['',...categories].map(c=><a className={(id||'')===c?'selected':''} key={c} href={c?'#shop/'+c:'#shop'}>{c||'All'}</a>)}</div>
-        {list.length?cards(list):<><p>No matching pieces.</p><a href="#shop" onClick={()=>search('')}>Show all pieces →</a></>}
+        <div className="filters">{['',...(group?.categories||categories)].map(c=><a className={(category||'')===c?'selected':''} key={c} href={c?shopLink(c,group):'#shop'}>{c||'All'}</a>)}</div>
+        {list.length?cards(list):<><p>{query?'No matching pieces.':'No published pieces here yet.'}</p><a href="#shop" onClick={()=>search('')}>Show all pieces →</a></>}
       </section>
     }
     const p = findProduct(id)
@@ -122,16 +136,16 @@ function App(){
     if(page==='product' && p) return <section className="wrap detail">
       <a className="inline" href="#shop"><ArrowLeft size={18}/> Back to shop</a>
       <div className="split"><Photo product={p}/><div>
-        <small>{p.demo?'Demo piece · ':''}{p.category}</small><h2>{p.name}</h2>
+        <small>{p.demo?'Demo piece · ':''}{p.collection && groupFor(p.collection)?.title+' · '}{p.category}</small><h2>{p.name}</h2>
         <p>{p.description}</p><p>{priceLabel(p)}</p>
         <div className="actions">{p.demo&&!configured?<button className="button" disabled={cart[id]>=limit} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
         {cart[id]>=limit?'Demo limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:null}{favourite(p)}</div>
       </div></div></section>
-    if(page==='confirmation' && receipt) return <section className="wrap narrow success">
+    if(page==='confirmation' && receipt && !configured) return <section className="wrap narrow success">
       <Check size={40}/><h2>Test order confirmed</h2><strong>{receipt.reference}</strong>
       <p>Total quantity · {receipt.count}<br/>Payment · {receipt.payment}<br/>Delivery · {receipt.fulfilment}</p>
       <p>No money was taken. No order will be sent.</p><a className="button" href="#">Back home</a></section>
-    const checkout = page==='checkout'
+    const checkout = page==='checkout' && count>0
     return <section className="wrap narrow"><h2>{checkout?'Test checkout':'Your bag'}</h2>
       {!count?<p>Your bag is empty.</p>:<>
       {items.map(({id,qty})=><div className="item" key={id}><Photo product={findProduct(id)}/>
@@ -149,22 +163,21 @@ function App(){
     </section>
   }
   return <>
-    <div className="notice"><Sparkles size={14}/> Shop preview · Demo products & photos <Sparkles size={14}/></div>
     <header>
       <div className="mobile">
         <button className="icon" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
         <a className="icon" href="#search" aria-label="Search" onClick={()=>setMenu(false)}><Search/></a>
       </div>
       <Brand/>
-      <nav className={menu?'open':''} onClick={()=>setMenu(false)}><a href="#shop">Shop all</a>{categories.map(c=><a href={'#shop/'+c} key={c}>{c}</a>)}</nav>
+      <ShopMenu open={menu} close={()=>setMenu(false)}/>
       <div className="tools" onClick={()=>setMenu(false)}>
         <a className="icon desktopSearch" href="#search" aria-label="Search"><Search/></a>
         <a className="icon" href="#saved" aria-label="Saved pieces"><Heart/></a>
-        <a className="icon" href="#bag" aria-label={'Bag, '+count}><ShoppingBag/>{count>0&&<b>{count}</b>}</a>
+        <ThemeSwitch/>
       </div>
     </header>
     <Finder products={products} route={route} product={page==='product'?findProduct(id):null} cards={cards}/>
-    <main>{content()}</main>
+    <main>{!page&&<Hero/>}{content()}</main>
     <footer>
       <Brand/>
       <div className="support">

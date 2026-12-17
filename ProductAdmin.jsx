@@ -1,6 +1,8 @@
+import SlideshowAdmin from './SlideshowAdmin'
+import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
 import {Camera,ChevronRight,Plus,ArrowLeft} from 'lucide-react'
-import {client,checked,catalogueRows,saveProduct,preparePhoto,usePhoto} from './productStore'
+import {client,checked,catalogueRows,deleteArchived,saveProduct,preparePhoto,usePhoto} from './productStore'
 import {currency} from './shopSettings'
 import './admin.css'
 
@@ -15,6 +17,7 @@ function Editor({item,finish}){
   const [preview,setPreview]=useState(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
+  const [group,setGroup]=useState(item.collection || '')
   const [stock,setStock]=useState(String(item.stock??0))
   useEffect(()=>{
     if(!file)return
@@ -32,22 +35,55 @@ function Editor({item,finish}){
   }
   async function save(event){
     event.preventDefault()
-    const published=event.nativeEvent.submitter?.value==='publish'
+    const action=event.nativeEvent.submitter?.value
+    const published=action==='publish'
+    const archived=action==='archive'
     const form=new FormData(event.currentTarget)
     const name=form.get('name').trim()
+    if(/^demo(?:\s|$)/i.test(name))return setError('Please enter a product name without the reserved prefix Demo.')
     if(!name)return setError('Add a product name.')
     if(published && (!Number(stock)||(!file&&!item.photo_path)))
       return setError('Add a photo and at least one item in stock before publishing.')
     setBusy(true);setError('')
     try{
-      await saveProduct(item,{name,stock:Number(stock),published,
-        description:form.get('description').trim(),category:form.get('category'),
+      await saveProduct(item,{name,stock:Number(stock),published,archived,
+        description:form.get('description').trim(),category:form.get('category'),collection:group,
         price:currency?(form.get('price')?Number(form.get('price')):null):item.price??null
       },file)
-      finish(published?'Published to the shop.':'Draft saved. Hidden from the shop.')
+      if(archived)finish('Archived. Hidden from the shop.')
+      else if(published)finish('Published to the shop.')
+      else if(!Number(stock) && (item.published || item.sold_out))finish('Sold out. Hidden from the shop.')
+      else finish('Draft saved. Hidden from the shop.')
     }catch{setError('Save failed. Check your access and connection, then try again.')}
     finally{setBusy(false)}
   }
+  async function manageArchive(remove){
+    if(remove && !window.confirm('Permanently delete “'+item.name+'” and its photo? This cannot be undone.'))return
+    setBusy(true)
+    setError('')
+    try{
+      if(remove){
+        const cleaned=await deleteArchived(item)
+        finish(cleaned?'Product deleted.':'Product deleted. Its photo may still need removal from storage.')
+      }else{
+        checked(await client.from('products').update({archived:false,published:false})
+          .eq('id',item.id).eq('archived',true).select('id').single())
+        finish('Restored to drafts. Review stock before publishing.')
+      }
+    }catch{
+      setError('Could not change this item. Refresh and check your access.')
+    }finally{setBusy(false)}
+  }
+  if(item.archived)return <section>
+    <button className="inline" onClick={()=>finish('')}><ArrowLeft size={18}/> Products</button>
+    <h2>{item.name}</h2>
+    <p>Archived · Hidden from the shop</p>
+    <Thumbnail path={item.photo_path}/>
+    <p>{item.category} · {item.stock} in stock</p>
+    <button disabled={busy} className="button" onClick={()=>manageArchive(false)}>Restore as draft</button>
+    <button disabled={busy} className="danger" onClick={()=>manageArchive(true)}>Delete permanently</button>
+    {error&&<p role="alert">{error}</p>}
+  </section>
   return <form onSubmit={save}>
     <fieldset disabled={busy}>
       <button className="inline" type="button" onClick={()=>finish('')}><ArrowLeft size={18}/> Products</button>
@@ -57,8 +93,13 @@ function Editor({item,finish}){
         <input type="file" aria-label="Product photo" accept="image/jpeg,image/png,image/webp" onChange={choose}/>
       </label>
       <label>Product name<input name="name" required maxLength={100} defaultValue={item.name}/></label>
-      <label>Category<select name="category" defaultValue={item.category}>
-        {['Necklaces','Bracelets','Earrings','Rings'].map(c=><option key={c}>{c}</option>)}
+      <label>Collection<select value={group} onChange={e=>setGroup(e.target.value)}>
+        <option value="">Unconfirmed · Shop All only</option>
+        {collections.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}
+      </select></label>
+      <label>Category<select key={group} required name="category" defaultValue={group===(item.collection||'')?item.category||'':''}>
+        <option value="" disabled>Choose a category</option>
+        {(groupFor(group)?.categories || unassigned).map(c=><option key={c}>{c}</option>)}
       </select></label>
       <label>Description<textarea rows="3" name="description" maxLength={1500} defaultValue={item.description}/></label>
       <div className="pair">
@@ -66,17 +107,19 @@ function Editor({item,finish}){
         <label>Stock<input type="number" inputMode="numeric" required min="0" max="2147483647" value={stock} onChange={e=>setStock(e.target.value)}/></label>
       </div>
       {!currency&&<small>Prices stay on request until a store currency is set.</small>}
-      <p>Save as draft to hide this piece. Publishing requires a photo and stock above zero.</p>
+      <p>{Number(stock)===0?'Saving at zero stock hides this piece. Restock and publish to show it again.':'Save as draft to hide this piece. Publishing requires a photo.'}</p>
       {error&&<p role="alert">{error}</p>}
       <div className="pair">
-        <button className="button secondary" value="draft">Save draft</button>
-        <button className="button" value="publish">{busy?'Working…':item.published?'Update live':'Publish'}</button>
+        <button className="button secondary" value="draft">{Number(stock)===0 && item.published?"Save & hide":"Save draft"}</button>
+        <button className="button" value="publish" disabled={!Number(stock)}>{busy?'Working…':item.published?'Update live':'Publish'}</button>
       </div>
+      {item.id && item.archived!==undefined && <button className="archiveAction" value="archive">Save and archive</button>}
     </fieldset>
   </form>
 }
 
 function Inventory(){
+  const [filter,setFilter]=useState('All')
   const [rows,setRows]=useState(null)
   const [item,edit]=useState(null)
   const [message,setMessage]=useState('')
@@ -88,22 +131,34 @@ function Inventory(){
     return ()=>{active=false}
   },[revision])
   function finish(text){
+    if(text)setFilter(text.startsWith('Archived')?'Archived':'All')
     edit(null);setMessage(text)
     if(text){setRows(null);reload(n=>n+1)}
     window.scrollTo(0,0)
   }
+  const status=p=>p.archived?'Archived':p.published?'Published':p.sold_out?'Sold out':'Draft'
+  const matches=(p,f)=>f==='All'?!p.archived:status(p)===f
+  const visible=rows?.filter(p=>matches(p,filter))
   if(item)return <Editor item={item} finish={finish}/>
   return <>
     <div className="row"><h2>Products</h2><button className="button" onClick={()=>edit({})}><Plus size={17}/>Add product</button></div>
-    <p role="status">{message||(!rows?'Loading…':!rows.length?'Add your first demo product.':'')}</p>
+    {rows&&<div className="stockFilters" role="group" aria-label="Filter inventory">
+      {['All','Published','Draft','Sold out','Archived'].map(f=>
+        <button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);setMessage('')}}>
+          {f} <span>{rows.filter(p=>matches(p,f)).length}</span>
+        </button>)}
+    </div>}
+    <p role="status">{message||(!rows?'Loading…':!rows.length?'Add your first product.':'')}</p>
     {message.startsWith('Published')&&<a className="inline" href="#shop">View shop →</a>}
-    {rows?.map(p=><button key={p.id} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
-      <Thumbnail path={p.photo_path}/><span>{p.name}<small>{p.published?'Published':'Draft'} · {p.stock} in stock</small></span><ChevronRight/>
+    {visible?.length===0&&rows.length>0&&<p>No products in this view.</p>}
+    {visible?.map(p=><button key={p.id} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
+      <Thumbnail path={p.photo_path}/><span>{p.name}<small>{status(p)} · {p.stock} in stock</small></span><ChevronRight/>
     </button>)}
   </>
 }
 
 export default function ProductAdmin(){
+  const [gallery,setGallery]=useState(false)
   const [status,setStatus]=useState('checking')
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -135,15 +190,19 @@ export default function ProductAdmin(){
     if(error){setStatus('denied');setError('Unable to sign out. Try again or close this tab.')}
   }
   return <main className="admin wrap narrow">
-    {import.meta.env.VITE_SUPABASE_URL?.startsWith("http://127.0.0.1:")&&<small>Local test only · Use dummy details</small>}
     <div className="row"><a href="#shop">← Shop</a>
       {['approved','denied'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
-    {!client?<p>Connect the development project using .env.local to enable product admin.</p>:
+    {!client?<p>Admin sign-in is unavailable. Check your store settings.</p>:
       status==='checking'?<p>Checking access…</p>:
       status==='denied'?<p>Admin approval required. Check your account or database setup.</p>:
-      status==='approved'?<Inventory/>:
+      status==='approved'?<>
+        {gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+          <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
+          <Inventory/>
+        </>}
+      </>:
       <form onSubmit={login}>
-        <h2>Product admin</h2><p>Hbee Collections · Development</p>
+        <h2>Owner sign in</h2>
         <label>Email<input name="email" autoComplete="username" type="email" required/></label>
         <label>Password<input name="password" autoComplete="current-password" type="password" required/></label>
         <button className="button">Sign in</button>

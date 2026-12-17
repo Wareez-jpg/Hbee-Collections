@@ -16,7 +16,8 @@ const photos=client?.storage.from('product-photos')
 export async function catalogueRows(admin=false){
   let query=client.from('products').select('*').order('created_at',{ascending:false})
   if(!admin) query=query.eq('published',true)
-  return checked(await query).map(row=>({...row,demo:true}))
+  const rows=checked(await query)
+  return rows.filter(row=>row.demo===false && !/^demo(?:\s|$)/i.test(row.name))
 }
 
 export function useCatalogue(fallback,route){
@@ -38,17 +39,27 @@ export function useCatalogue(fallback,route){
 }
 
 // Fetch through Storage policies. Blob URLs stay local to the current page.
-export function usePhoto(path){
+export function usePhoto(path,bucket=photos){
   const [image,set]=useState(null)
   useEffect(()=>{
     if(!path) return
     let active=true, src
-    photos.download(path).then(checked).then(blob=>{
+    bucket.download(path).then(checked).then(blob=>{
       if(active){src=URL.createObjectURL(blob);set({path,src})}
     }).catch(()=>{if(active)set({path,error:true})})
     return ()=>{active=false;if(src)URL.revokeObjectURL(src)}
-  },[path])
+  },[path,bucket])
   return image?.path===path ? image : null
+}
+
+export async function deleteArchived(item){
+  const deleted=checked(await client.from('products').delete()
+    .eq('id',item.id).eq('archived',true).select('photo_path').single())
+  if(!deleted.photo_path)return true
+  try{
+    const removed=checked(await photos.remove([deleted.photo_path]))
+    return removed.length>0
+  }catch{return false}
 }
 
 export async function saveProduct(original,fields,photo){
@@ -58,8 +69,13 @@ export async function saveProduct(original,fields,photo){
     checked(await photos.upload(path,photo,{contentType:'image/jpeg',upsert:false}))
   }
   const values={...fields,photo_path:path}
+  // Existing installations can keep saving drafts until the inventory migration runs.
+  if(!values.collection && original.collection===undefined)delete values.collection
+  if(original.archived===undefined)delete values.archived
   const table=client.from('products')
-  const result=await (original.id?table.update(values).eq('id',original.id):table.insert(values)).select('id').single()
+  let request=original.id?table.update(values).eq('id',original.id):table.insert(values)
+  if(original.id && original.archived!==undefined)request=request.eq('archived',original.archived)
+  const result=await request.select("id").single()
   if(result.error && photo) await photos.remove([path])
   checked(result)
   if(photo && original.photo_path) await photos.remove([original.photo_path])

@@ -20,3 +20,16 @@ assert.deepEqual(find('under £30000').items,[])
 assert.deepEqual(find('show pricier options',find('under 20k').state).items,fixtures.slice(0,3))
 assert.match(priceLabel(item,'NGN'),/29,999/)
 console.log('Finder checks passed')
+
+const extra=["Men’s Rings","Chic Rings","Anklets","Full Party Set","Simple Set","PAMP Gold Bars"].map(category=>({category,stock:1}))
+for(const piece of extra)assert.deepEqual(respond(piece.category,{},extra).items,[piece])
+
+const {collections,shopLink,section}=await import('./collections.js')
+for(const group of collections){
+  for(const category of group.categories){
+    const route=section(shopLink(category,group).slice(1))
+    assert.ok(route.matches({collection:group.id,category}))
+    assert.ok(!route.matches({collection:'',category}))
+  }
+}
+console.log('PASS: all collection links and unassigned product exclusion')

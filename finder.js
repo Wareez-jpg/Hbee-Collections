@@ -2,7 +2,7 @@ import {currency} from './shopSettings.js'
 import {products} from './catalogue.js'
 
 const purposes = {
-  gift:/\b(gifts?|presents?|birthday|anniversary|mum|mom|wife|sister|girlfriend)\b/,
+  gift:/\b(gifts?|presents?|birthday|anniversary|mum|mom|wife|sister|girlfriend|dad|father|husband|brother|boyfriend|partner)\b/,
   everyday:/\b(everyday|every day|daily|casual|work|office)\b/,
   occasion:/\b(occasion|wedding|bridal|party|event|formal|dinner|graduation)\b/
 }
@@ -39,18 +39,37 @@ function budget(text,code){
   return {max,exclusive:/\b(under|below|less than)\b|<(?![=])/.test(text)}
 }
 
+const types=[
+  [/\bmen(?:['’]?s)? rings?\b/,["Men’s Rings"]],
+  [/\bchic rings?\b/,['Chic Rings']],
+  [/\brings?\b/,['Rings','Chic Rings',"Men’s Rings"]],
+  [/\bhand ?chains?\b/,['Bracelets/Handchains']],
+  [/\bbracelets?\b/,['Bracelets','Bracelets/Handchains']],
+  [/\b(?:anklets?|leg ?chains?)\b/,['Anklets','Legchain']],
+  [/\bbangles?\b/,['Bangles']],
+  [/\bsimple sets?\b/,['Simple Set']],
+  [/\b(?:full )?party sets?\b/,['Full Party Set']],
+  [/\bsets?\b/,['Full Party Set','Simple Set']],
+  [/\bnecklaces?\b/,['Necklaces']],
+  [/\bearrings?\b/,['Earrings']],
+  [/\bauriz\b/,['AURIZ Gold Bars']],
+  [/\bpamp\b/,['PAMP Gold Bars']],
+  [/\bgold bars?\b/,['AURIZ Gold Bars','PAMP Gold Bars']]
+]
+
 export function respond(input,previous={},list=products,code=currency){
   const text=input.toLowerCase().trim()
   const state={...previous}
   const handoff = (topic='question')=>({state,topic})
   if(/\b(custom\w*|bespoke|personal\w*|engrav\w*)\b/.test(text)) return handoff('custom')
   if(/\b(orders?|refund\w*|return\w*|tracking|missing|cancel\w*|damaged|exchange|payment)\b/.test(text)) return handoff('order')
-  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|gold|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
+  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|gold(?! bars?\b)|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
 
-  const purpose=match(purposes,text)
-  const style=match(styles,text)
-  const category=list.find(p=>text.split(/\W+/).some(w=>w===p.category.toLowerCase() || w===p.category.toLowerCase().replace(/s$/,'')))?.category
-  const keyword=text.match(/\b(hoop|pendant|coin|wave|link|stud|chain|bangle|choker|cuff|stack|drop)s?\b/)?.[1]
+  const request=text.replace(/\b(simple|party) sets?\b/g,'set')
+  const purpose=match(purposes,request)
+  const style=match(styles,request)
+  const category=types.find(([pattern])=>pattern.test(text))?.[1]
+  const keyword=text.replace(/(leg|hand) chains?/g,'').match(/\b(hoop|pendant|coin|wave|link|stud|chain|choker|cuff|stack|drop)s?\b/)?.[1]
   const limit=budget(text,code)
   if(limit!==undefined) state.limit=limit
   if(purpose) state.purpose=purpose
@@ -59,7 +78,7 @@ export function respond(input,previous={},list=products,code=currency){
     state.category=category
     state.keyword=keyword
   }
-  if(/\b(anklets?|watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?|sets?)\b/.test(text)) state.category='unsupported'
+  if(/\b(watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?)\b/.test(text)) state.category=[]
   else if(!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return handoff()
 
   const noMatch = message=>({state,message,items:[]})
@@ -69,7 +88,7 @@ export function respond(input,previous={},list=products,code=currency){
   const matches=list.filter(p=>{
     if(p.hidden || p.soldOut || p.available===false || p.stock<=0) return false
     if(!p.demo && !(Number.isInteger(p.stock) && p.stock>0)) return false
-    if(state.category && p.category!==state.category) return false
+    if(state.category && !state.category.includes(p.category)) return false
     if(state.keyword && !(p.name+' '+p.description).toLowerCase().includes(state.keyword)) return false
     if(state.style && !p.styles?.includes(state.style)) return false
     if(state.purpose && !p.for?.includes(state.purpose)) return false

@@ -11,9 +11,9 @@ async function read(){
   const client=visitor()
   const {data,error}=await client.from('products').select('*')
   assert.ok(!error,'Visitor read failed')
-  assert.ok(data.every(row=>row.published && row.stock>0),'Draft or unavailable product exposed')
-  const product=data.find(p=>p.name==='Demo Pendant')
-  assert.ok(product,'Publish the Demo Pendant test draft first')
+  assert.ok(data.every(row=>row.published && !row.demo && row.stock>0),'Draft or unavailable product exposed')
+  const product=data.find(p=>p.name==='QA Pendant')
+  assert.ok(product,'Publish the QA Pendant test draft first')
   const photo=await client.storage.from('product-photos').download(product.photo_path)
   assert.ok(!photo.error && photo.data.size>0 && photo.data.type==='image/jpeg','Missing photo')
   return product
