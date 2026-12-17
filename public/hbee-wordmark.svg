@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="20 109 560 380" width="560" height="380">
+  <title>Hbee Collections</title>
+  <defs>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#eab33b"/><stop offset=".4" stop-color="#ffe481"/><stop offset=".7" stop-color="#eeb734"/><stop offset="1" stop-color="#ffdc72"/>
+    </linearGradient>
+    <g id="scroll" stroke="url(#gold)" fill="none" stroke-linecap="round" stroke-width="7">
+      <path d="M290 132c-11 5-15-11-4-12 16-1 13 29-15 27-41-3-79-29-116 33-23 39-43 15-31 7 5-4 11 0 8 5"/>
+      <path d="M204 147c-33 2-49 50-8 53 28 2 28-38 6-35-16 2-13 23-2 19"/>
+      <path d="M48 251c54-16 50-61 117-41 43 13 32 42 20 33-5-4-1-11 3-7"/>
+      <path d="M195 286c-42 40-86-52-135-36-43 14-26 78 8 64 23-9 6-39-5-25-4 5 0 9 4 7"/>
+      <path d="M50 273c50-50 99 64 139 22 17-19-9-41-17-23-3 8 5 11 8 7"/>
+      <path d="M115 291c58 37 64 70 117 60 34-7 36-39 13-40-19-1-19 24-5 22"/>
+      <path d="M130 301c42 28 23 51 12 39-5-5 1-11 6-7M197 349c43 11 59-14 84 6 21 17 4 32-5 22-4-4-2-9 3-9"/>
+      <path d="M300 392H58c-16 0-13-23 0-19 5 2 4 7 1 8M300 466H74c-13 0-13 18-2 16" stroke-width="4"/>
+    </g>
+  </defs>
+  
+  <use xlink:href="#scroll"/><use xlink:href="#scroll" transform="translate(600 0) scale(-1 1)"/>
+  <g stroke="url(#gold)" fill="none">
+    <circle cx="300" cy="249" r="97" stroke-width="7"/>
+    <circle cx="300" cy="249" r="89" stroke-width="3"/>
+  </g>
+  <text x="300" y="272" text-anchor="middle" font-family="Times New Roman,serif" font-size="67" textLength="157" lengthAdjust="spacingAndGlyphs" fill="url(#gold)">HBEE</text>
+  <text x="300" y="447" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="49" textLength="432" lengthAdjust="spacing" fill="url(#gold)">COLLECTIONS</text>
+</svg>
+

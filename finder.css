@@ -1,0 +1,37 @@
+body:has(.finder[open]){overflow:hidden}
+.launch{display:flex;align-items:center;justify-content:center;gap:10px;min-height:44px;width:100%;background:var(--paper);font-size:14px;border-bottom:1px solid var(--line)}
+.launch:hover,.option:hover,.choice:hover{background:var(--champagne)}
+.finder{padding:0;border:0;border-radius:22px 22px 0 0;margin:auto auto 0;width:min(100%,460px);max-width:100%;max-height:94dvh;color:var(--ink);background:var(--paper)}
+.finder[open]{display:flex;flex-direction:column}
+.finder::backdrop{background:#26160e77}
+.finderTop,.option,.finderBottom form,.finderBottom>div{display:flex;align-items:center;gap:12px}
+.finderTop{padding:10px 14px 10px 22px;background:var(--black);color:var(--gold)}
+.finderTop h2{font-size:24px;flex:1}
+.finderBody{padding:24px 20px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.finderBody h3{font-size:25px;margin:0}
+.finderBody p{margin:9px 0 16px;line-height:1.45}
+.option,.choice,.enquiry textarea,.finderBottom form{border:1px solid var(--line);border-radius:14px;background:white}
+.option{padding:15px;width:100%;margin-top:9px;text-align:left}
+.option svg:last-child{margin-left:auto}
+.choice{padding:12px 14px;margin:4px 6px 4px 0;border-radius:28px;text-transform:capitalize}
+.finderBottom{padding:0 18px max(18px,env(safe-area-inset-bottom))}
+.finderBottom>div{justify-content:space-between;border-top:1px solid var(--line);font-size:14px}
+.finderBottom button,.enquiry a,.enquiry button{min-height:44px}
+.finderBottom form{padding:5px 6px 5px 14px;border-radius:32px;gap:4px}
+.finderBottom input{min-width:0}
+.finderBottom form:focus-within{border-color:var(--ink)}
+.finderBottom form button{background:var(--ink);color:white;border-radius:50%;flex:0 0 44px;display:grid;place-items:center}
+.request{background:var(--champagne);width:fit-content;margin:0 0 14px auto;padding:10px 14px;border-radius:18px 18px 2px 18px;overflow-wrap:anywhere}
+.finder .grid{display:block}
+.finder article{padding-top:14px;border-top:1px solid var(--line)}
+.finder article>a{display:block;padding-left:108px;min-height:96px}
+.finder article .photo{position:absolute;left:0;width:94px}
+.finder article h3{font-size:19px;margin:0 32px 5px 0}
+.finder article p{font-size:14px;margin:5px 0}
+.finder article .fav{top:9px;right:0}
+.finder article>button:last-child{margin-left:108px;min-height:44px;text-decoration:underline;font-size:14px}
+.enquiry textarea{display:block;padding:12px;width:100%;font:16px/1.4 var(--sans);color:inherit;margin-bottom:12px}
+.enquiry a{display:flex;align-items:center;text-decoration:underline}
+.enquiry .button{margin-bottom:10px}
+@media(min-width:540px){.finder{margin:auto;border-radius:22px}}
+

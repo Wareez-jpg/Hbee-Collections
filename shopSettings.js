@@ -1,0 +1,13 @@
+export const currency = '' // Approved ISO currency code
+export const instagram = 'https://www.instagram.com/hbeecollections/'
+export const phone = '+234 813 672 9146'
+export const call = 'tel:'+phone.replaceAll(' ','')
+export const approvedWhatsApp = phone.replace(/\D/g,'')
+export const whatsapp = /^[1-9]\d{6,14}$/.test(approvedWhatsApp) ? 'https://wa.me/'+approvedWhatsApp : ''
+export const quickOptions = [
+  {label:'Find a gift', intent:'gift'},
+  {label:'Everyday jewellery', intent:'everyday'},
+  {label:'Something for an occasion', intent:'occasion'},
+  {label:'Contact Hbee', intent:'contact'}
+]
+export const caption = 'Hub of affordable luxury pure gold jewellery'

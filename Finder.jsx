@@ -1,0 +1,91 @@
+import React,{useState,useRef,useEffect} from 'react'
+import {Sparkles,ArrowRight,ArrowUp,X,Gift,Sun,PartyPopper,MessageCircle,ChevronRight} from 'lucide-react'
+import {quickOptions,instagram,whatsapp,currency,phone,call} from './shopSettings'
+import {respond} from './finder'
+import './finder.css'
+
+const icons={gift:Gift,everyday:Sun,occasion:PartyPopper,contact:MessageCircle}
+
+function Enquiry({topic,product,back}){
+  const subject=product?' about '+product.name+(product.demo?' (demo)':''):''
+  const messages={
+    order:'Could you help me with my order',
+    custom:'Could we discuss a custom piece',
+    question:'Could you help me with a jewellery enquiry'
+  }
+  const [draft,edit]=useState('Hi Hbee! '+messages[topic]+subject+'?')
+  const [feedback,notify]=useState('')
+  async function copy(){
+    try{await navigator.clipboard.writeText(draft);notify('Copied. Paste it into Instagram.')}
+    catch{notify('Select the text above and copy it manually.')}
+  }
+  return <div className="enquiry">
+    <h3>Contact Hbee</h3>
+    <p>Edit your enquiry, then open a WhatsApp draft or copy it into Instagram. Leave out payment details.</p>
+    <textarea aria-label="Enquiry" rows="4" value={draft} onChange={e=>{edit(e.target.value);notify('')}}/>
+    <button className="button" onClick={copy}>Copy enquiry</button>
+    <div role="status">{feedback}</div>
+    <a href={instagram} target="_blank" rel="noreferrer">Instagram @hbeecollections ↗</a>
+    {whatsapp&&<a href={whatsapp+'?text='+encodeURIComponent(draft)} target="_blank" rel="noreferrer">Open WhatsApp draft ↗</a>}
+    <a href={call}>Call {phone}</a>
+    <button onClick={back}>← Back to finder</button>
+  </div>
+}
+
+export default function Finder({cards,product,route}){
+  const modal=useRef(null)
+  const body=useRef(null)
+  const [result,setResult]=useState(null)
+  const [contact,setContact]=useState(null)
+  const [input,type]=useState('')
+  const [requests,setRequests]=useState([])
+  const single=result?.items?.length===1?result.items[0]:product
+  function enquire(piece=single,topic='question'){setContact({product:piece,topic})}
+  function ask(value,label=value,state=result?.state){
+    if(!value.trim()) return
+    const reply=respond(value,state)
+    type('')
+    if(reply.topic) return enquire(single,reply.topic)
+    setRequests(old=>[...old,label].slice(-3))
+    setResult(reply)
+  }
+  function reset(){setRequests([]);setResult(null);type('');setContact(null)}
+  useEffect(()=>{modal.current.close();reset()},[route])
+  useEffect(()=>{body.current.scrollTop=0},[result,contact])
+  const state=result?.state
+  return <>
+    <button className="launch" onClick={()=>modal.current.showModal()}><Sparkles size={17}/> Find your jewellery <ArrowRight size={17}/></button>
+    <dialog className="finder" ref={modal} aria-labelledby="finderTitle" onClick={e=>{if(e.target===modal.current) modal.current.close()}}>
+      <div className="finderTop"><Sparkles size={19}/><h2 id="finderTitle">Find your jewellery</h2>
+        <button className="icon" aria-label="Close finder" onClick={()=>modal.current.close()}><X/></button></div>
+      <div className="finderBody" ref={body} onClick={e=>{if(e.target.closest('article a')) modal.current.close()}}>
+        {contact?<Enquiry {...contact} back={()=>setContact(null)}/>:!result?<>
+          <h3>What are you shopping for?</h3>
+          <p>Choose a starting point or describe your style and budget{currency?' in '+currency:''}.</p>
+          {quickOptions.map(({label,intent})=>{
+            const Icon=icons[intent]||Sparkles
+            return <button key={label} className="option" onClick={()=>ask(intent,label)}><Icon size={20}/>{label}<ChevronRight size={17}/></button>
+          })}
+        </>:<>
+          <div className="request">{requests.join(' · ')}</div>
+          <p role="status">{result.message}</p>
+          {result.choices?.map(choice=><button className="choice" key={choice} onClick={()=>ask(choice)}>{choice}</button>)}
+          {result.items?.length>0&&cards(result.items,enquire)}
+          {result.items?.length===0&&<>
+            {state.limit?<button className="choice" onClick={()=>ask('remove budget','Remove budget')}>Remove budget</button>:
+              state.style?<button className="choice" onClick={()=>ask('any style','Any style',{...state,style:null})}>Any style</button>:
+              <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null})}>Any piece</button>}
+            <p>Try changing one preference or contact Hbee.</p>
+          </>}
+        </>}
+      </div>
+      {!contact&&<div className="finderBottom">
+        {result&&<div><button onClick={reset}>Start over</button><button onClick={()=>enquire()}>Contact Hbee ↗</button></div>}
+        <form onSubmit={e=>{e.preventDefault();ask(input)}}>
+          <input aria-label="Describe your jewellery" placeholder="Try “a simple wedding necklace”" maxLength={240} value={input} onChange={e=>type(e.target.value)}/>
+          <button disabled={!input.trim()} aria-label="Find pieces"><ArrowUp size={21}/></button>
+        </form>
+      </div>}
+    </dialog>
+  </>
+}

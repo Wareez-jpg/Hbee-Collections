@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Hbee Collections</title>
+  <circle cx="32" cy="32" r="32" fill="#0b090c"/>
+  <circle cx="32" cy="32" r="28" stroke="#ffda40" stroke-width="2" fill="none"/>
+  <path fill="#ffda40" d="M15 15h15v3h-4v12h12V18h-4v-3h15v3h-4v28h4v3H34v-3h4V34H26v12h4v3H15v-3h4V18h-4z"/>
+</svg>

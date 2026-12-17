@@ -1,0 +1,46 @@
+# Hbee Collections local preview
+
+Use Node 24. Run `npm ci` on a new computer, then `npm run dev` in this folder. Open http://127.0.0.1:5186/ or http://127.0.0.1:5186/phone.html for a 390 × 844 frame. Stop with Ctrl+C. The frame tests width only. Check Safari and the Instagram browser on a real phone before launch.
+
+## Editing the preview
+
+- In **catalogue.js**, copy a product entry and give it a unique short id without spaces. The first item in each category supplies its home tile. Changing a category also updates navigation. Restart the server after catalogue edits so both checkout and the browser see the same list.
+- Put approved individual photos in **public/**. Replace the tile field with an image field as below. The four demo photos share samples.png. Replace hero.png with a wide photo with space for lettering on the left, or change the two hero rules in style.css. Keep original photos and private records outside this folder.
+- In **style.css**, the first rule controls colours and headline type. The phone layout comes first. Larger screen rules begin at 700 and 900 pixels.
+- **main.jsx** contains the screens. Brand uses the scalable crest in public/hbee-wordmark.svg with the caption from shopSettings.js. The square PNG is the home screen image and hbee-icon.svg is the small tab icon. The hero section contains the headline. The footer holds support links. Contact details are set in shopSettings.js.
+- **server.js** checks the product IDs and quantities, counts units and issues test references. It stores retries in memory until restart. The bag, favourites and most recent test receipt stay in this browser. No customer details are needed.
+
+Example catalogue entry for an unpriced real piece
+
+```js
+{
+  id: 'owner-code',
+  category: 'Rings',
+  name: 'Replace with approved name',
+  image: '/approved-photo.jpg',
+  description: 'Replace with approved description',
+  demo: false
+}
+```
+
+Keep demo false for every real item. In this preview those pieces display “Price on request” and cannot enter checkout. No price, weight, purity, size, stock or delivery terms are inferred from posts.
+
+## Design reference
+
+The public @hbeecollections grid showed portrait close-ups on hands, necks and cream display stands. Short serif labels sit on white strips. The preview uses similar labels on category images and close crops. The greeting “Queens” appeared on a post. The full caption was behind sign-in. Highlight titles separate rings, pendants and bracelets into more specific groups. This small demo keeps broad categories until the range is confirmed. The supplied logo has been redrawn for the web. Its contact details are separate clickable links. The header and footer use the crest colours. Edit the palette and fonts at the top of style.css. All preview photography is generated.
+
+## Verification and next stage
+
+Run `npm run build` to check the React bundle. Use `npm run dev` for checkout because the static bundle alone has no order server. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
+
+Stage 2 needs owner sign-in, a private database, photo management, prices, variants, inventory, sold-out visibility, order history and independent payment and fulfilment states. Confirm selling country, currency, delivery areas and fees before choosing a hosted provider. Agree the provider before connecting its sandbox. Recalculate totals and validate stock on the server. Verify signed payment events and match order, currency and amount. Save the event ID and perform the paid transition and stock deduction once in a single database transaction. Test duplicate events, concurrent buyers and failed payments. Keep credentials outside source control and customer data outside the project. Public deployment and live payments require explicit approval.
+
+## Find your jewellery
+
+Edit quickOptions in shopSettings.js to change the button labels. Keep the intent values for their matching rules. The approved phone field supplies both WhatsApp and telephone links in the assistant and footer. Edit the Instagram profile here too. Leave currency empty until confirmed.
+
+In catalogue.js, add approved styles (simple, bold, elegant), for (gift, everyday, occasion) and a short reason to each piece. Use a numeric price in major currency units and a positive integer stock for real recommendations. The preview lets customers explore labelled demos without inventory. Unknown prices never pass a budget. Setting a price does not enable live checkout.
+
+finder.js handles matching and budget comparisons locally. It recognises common phrases and a single numeric maximum. Unsupported details should go to Hbee. Finder.jsx handles the dialog and editable draft, finder.css controls its appearance and main.jsx supplies the shared cards. Run node finder.test.js for checks using temporary test values. No AI key or chat database is needed.
+
+

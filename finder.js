@@ -1,0 +1,89 @@
+import {currency} from './shopSettings.js'
+import {products} from './catalogue.js'
+
+const purposes = {
+  gift:/\b(gifts?|presents?|birthday|anniversary|mum|mom|wife|sister|girlfriend)\b/,
+  everyday:/\b(everyday|every day|daily|casual|work|office)\b/,
+  occasion:/\b(occasion|wedding|bridal|party|event|formal|dinner|graduation)\b/
+}
+const styles = {
+  simple:/\b(simple|minimal\w*|classic|dainty|delicate|subtle|understated)\b/,
+  bold:/\b(bold|chunky|statement|dramatic|sculpt\w*)\b/,
+  elegant:/\b(elegant|dressy|glam\w*|fancy)\b/
+}
+function match(patterns,text){
+  return Object.keys(patterns).find(key=>patterns[key].test(text))
+}
+function formatter(code){
+  return new Intl.NumberFormat('en',{style:'currency',currency:code,currencyDisplay:'narrowSymbol',minimumFractionDigits:0})
+}
+function priced(p,code){
+  return !!code && (!p.currency || p.currency===code) && Number.isFinite(p.price) && p.price>=0
+}
+export function priceLabel(p,code=currency){
+  return priced(p,code)?formatter(code).format(p.price):'Price on request'
+}
+function budget(text,code){
+  if (/^(show (me )?)?(pricier( options)?|more expensive( options)?|remove budget|any budget|no limit|no budget)[.!]?$/.test(text)) return null
+  const amounts = [...text.matchAll(/\d[\d,]*(?:\.\d+)?\s*(?:k|thousand|million)?/g)]
+  if(!amounts.length && !/under|budget|maximum|less than|up to|afford|cheaper|[₦$£€]/.test(text)) return undefined
+  if(!code || amounts.length!==1) return {invalid:true}
+  const symbol = formatter(code).formatToParts(1).find(p=>p.type==='currency').value
+  const units = text.match(/[₦$£€¥₹₵]|ngn|naira|usd|gbp|eur|dollars?|pounds?|euros?|kes|ghs|zar|cad|aud|inr|aed/g)||[]
+  const accepted = [code.toLowerCase(),symbol.toLowerCase()]
+  if(code==='NGN') accepted.push('naira')
+  if(units.some(u=>!accepted.includes(u))) return {invalid:true}
+  const raw=amounts[0][0]
+  if(!/^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?\s*(k|thousand|million)?$/.test(raw)) return {invalid:true}
+  const max=parseFloat(raw.replaceAll(',','')) * (/million/.test(raw)?1e6:/k|thousand/.test(raw)?1000:1)
+  return {max,exclusive:/\b(under|below|less than)\b|<(?![=])/.test(text)}
+}
+
+export function respond(input,previous={},list=products,code=currency){
+  const text=input.toLowerCase().trim()
+  const state={...previous}
+  const handoff = (topic='question')=>({state,topic})
+  if(/\b(custom\w*|bespoke|personal\w*|engrav\w*)\b/.test(text)) return handoff('custom')
+  if(/\b(orders?|refund\w*|return\w*|tracking|missing|cancel\w*|damaged|exchange|payment)\b/.test(text)) return handoff('order')
+  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|gold|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
+
+  const purpose=match(purposes,text)
+  const style=match(styles,text)
+  const category=list.find(p=>text.split(/\W+/).some(w=>w===p.category.toLowerCase() || w===p.category.toLowerCase().replace(/s$/,'')))?.category
+  const keyword=text.match(/\b(hoop|pendant|coin|wave|link|stud|chain|bangle|choker|cuff|stack|drop)s?\b/)?.[1]
+  const limit=budget(text,code)
+  if(limit!==undefined) state.limit=limit
+  if(purpose) state.purpose=purpose
+  if(style) state.style=style
+  if(category || keyword){
+    state.category=category
+    state.keyword=keyword
+  }
+  if(/\b(anklets?|watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?|sets?)\b/.test(text)) state.category='unsupported'
+  else if(!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return handoff()
+
+  const noMatch = message=>({state,message,items:[]})
+  if(state.limit?.invalid) return noMatch(code?
+    'I can’t verify a match within that budget. Enter one amount in '+code+' or contact Hbee.':
+    'I can’t verify a match within your budget. The shop hasn’t configured prices and currency yet.')
+  const matches=list.filter(p=>{
+    if(p.hidden || p.soldOut || p.available===false || p.stock<=0) return false
+    if(!p.demo && !(Number.isInteger(p.stock) && p.stock>0)) return false
+    if(state.category && p.category!==state.category) return false
+    if(state.keyword && !(p.name+' '+p.description).toLowerCase().includes(state.keyword)) return false
+    if(state.style && !p.styles?.includes(state.style)) return false
+    if(state.purpose && !p.for?.includes(state.purpose)) return false
+    if(!state.limit) return true
+    if(!priced(p,code)) return false
+    return state.limit.exclusive?p.price<state.limit.max:p.price<=state.limit.max
+  })
+  if(!matches.length) return noMatch(state.limit?'No listed piece matches within your budget.':'I couldn’t find a matching piece in this collection.')
+  const choices=Object.keys(styles).filter(s=>matches.some(p=>p.styles?.includes(s)) && matches.some(p=>!p.styles?.includes(s)))
+  if(!text.includes("any style") && !state.asked && !state.style && matches.length>1 && choices.length>0){
+    return {state:{...state,asked:true},message:'Which style feels right?',choices:[...choices,'Any style']}
+  }
+  const items=matches.sort((a,b)=>Number(!!a.demo)-Number(!!b.demo)).slice(0,3)
+  return {state,items,message:items.some(p=>p.demo)?
+    'Preview ideas only. Demo pieces have no confirmed availability.':'Here are my picks for you.'}
+}
+

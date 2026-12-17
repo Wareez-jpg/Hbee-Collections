@@ -1,0 +1,1 @@
+{"name":"hbee-preview","private":true,"type":"module","scripts":{"dev":"node server.js","build":"vite build"},"dependencies":{"lucide-react":"^1.94.0","react":"^19.3.1","react-dom":"^19.3.1","vite":"^8.4.4"}}
