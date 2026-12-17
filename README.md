@@ -41,7 +41,7 @@ Stage 2 needs owner sign-in, a private database, photo management, prices, varia
 
 ## Find your jewellery
 
-Edit quickOptions in shopSettings.js to change the button labels. Keep the intent values for their matching rules. The approved phone field supplies both WhatsApp and telephone links in the assistant and footer. Edit the Instagram profile here too. Leave currency empty until confirmed.
+Edit quickOptions in shopSettings.js to change the button labels. Keep the intent values for their matching rules. The approved phone field supplies both WhatsApp and telephone links in the assistant and footer. Edit the Instagram profile here too. The store defaults to NGN.
 
 In catalogue.js, add approved styles (simple, bold, elegant), for (gift, everyday, occasion) and a short reason to each piece. Use a numeric price in major currency units and a positive integer stock for real recommendations. The preview lets customers explore labelled demos without inventory. Unknown prices never pass a budget. Setting a price does not enable live checkout.
 

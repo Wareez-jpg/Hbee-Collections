@@ -11,6 +11,8 @@ assert.equal(respond('custom ring').topic,'custom')
 assert.equal(respond('my order is late').topic,'order')
 assert.equal(respond('is it hypoallergenic?').topic,'question')
 const item={...products[1],demo:false,stock:1,price:29999}
+assert.equal(priceLabel(item),'₦29,999')
+assert.equal(priceLabel({...item,price:null}),'Price on request')
 const fixtures=[item,{...item,price:30000},{...item,price:30001},{...item,price:null},{...item,stock:0},{...item,stock:undefined},{...item,hidden:true}]
 const find=(text,state)=>respond(text,state,fixtures,'NGN')
 assert.deepEqual(find(query).items,[item])

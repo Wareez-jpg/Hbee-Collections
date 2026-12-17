@@ -106,7 +106,7 @@ function Editor({item,finish}){
         <label>Price {currency}<input name="price" type="number" inputMode="decimal" min=".01" max="9999999999.99" step=".01" disabled={!currency} placeholder="On request" defaultValue={item.price??''}/></label>
         <label>Stock<input type="number" inputMode="numeric" required min="0" max="2147483647" value={stock} onChange={e=>setStock(e.target.value)}/></label>
       </div>
-      {!currency&&<small>Prices stay on request until a store currency is set.</small>}
+      <small>{currency?'Leave the price blank to show “Price on request”.':'Check the store currency setting.'}</small>
       <p>{Number(stock)===0?'Saving at zero stock hides this piece. Restock and publish to show it again.':'Save as draft to hide this piece. Publishing requires a photo.'}</p>
       {error&&<p role="alert">{error}</p>}
       <div className="pair">
