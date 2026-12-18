@@ -1,6 +1,8 @@
+import {insertBatch} from './insertBatch.mjs'
+import {localBusinessSql,followups,processStock} from '../server/localBusiness.mjs'
 import {checkoutLimit,saveTestOrder} from '../server/localCheckout.mjs'
 import {cleanName} from '../adminName.js'
-import {previewUpdates} from '../server/customerUpdates.mjs'
+import {previewUpdates,localNotice} from '../server/customerUpdates.mjs'
 // Local development only. Implements the subset used by this admin.
 // Email delivery is an explicit opt-in. The default fixture stays offline.
 import {loadMailSettings,processAlert} from '../server/ownerEmail.mjs'
@@ -32,6 +34,7 @@ const directory=orders && !mail && !process.argv.includes('--ephemeral') ? fileU
 const store=await openDatabase(directory)
 const {db,asUser}=store
 if(orders)await seedLocal(store,sample)
+if(orders)await store.once('local business v1',tx=>tx.exec(localBusinessSql))
 await store.once('welcome name',tx=>tx.exec("alter table auth.users add column greeting text default 'Wareez'"))
 const [{greeting}]=(await db.query('select greeting from auth.users where id=$1',[admin])).rows
 const user={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{hbee_name:greeting}}
@@ -85,13 +88,22 @@ async function handle(req,res){
       }
       return send(user)
     }
+    if(orders && path==='/rest/v1/rpc/followups' && method==='POST'){
+      return send(await followups(db,asUser,uid,JSON.parse(body)))
+    }
     if(path==='/rest/v1/product_admins')return send(await query('select user_id from product_admins'))
-    if(orders && path==='/rest/v1/rpc/preview_updates' && method==='POST'){
+    if(orders && ['/rest/v1/rpc/preview_updates','/rest/v1/rpc/local_notice'].includes(path) && method==='POST'){
       if(uid!==admin)throw Error()
-      const {order_key}=JSON.parse(body)
+      const {order_key,event}=JSON.parse(body)
       const [order]=await query('select * from orders where id=$1',[order_key])
       const [{link}]=await query('select owner_tracking_link($1) as link',[order_key])
       order.order_items=await query('select * from order_items where order_id=$1',[order_key])
+      if(path.endsWith('/local_notice')){
+        order.order_events=await query('select status from order_events where order_id=$1',[order_key])
+        const notice=localNotice(order,event,link,origin)
+        if(!notice)throw Error()
+        return send(notice)
+      }
       return send(previewUpdates(order,link,origin))
     }
     if(orders && path==='/rest/v1/rpc/track_order' && method==='POST'){
@@ -157,11 +169,13 @@ async function handle(req,res){
         if(!row)throw Error()
         return send(row)
       }
-      const values=[p.name,p.category,p.description,p.price,p.stock,p.photo_path,p.published,p.collection??""]
+      if(method==='POST'&&Array.isArray(p))return send(await insertBatch(query,p))
+      const values=[p.name,p.category,p.description,p.price,p.stock,p.photo_path,p.published,p.collection??"",p.finder_tags??[],p.purity??"",p.weight_g??null,p.weight_basis??"",p.length_value??null,p.length_unit??""]
+      const filter=key=>url.searchParams.get(key)?.replace(/^eq[.]/,'')
       const rows=method==='POST'?
-        await query('insert into products(name,category,description,price,stock,photo_path,published,collection) values ($1,$2,$3,$4,$5,$6,$7,$8) returning id',values):
-        await query('update products set name=$1,category=$2,description=$3,price=$4,stock=$5,photo_path=$6,published=$7,collection=$8,archived=$9 where id=$10 and not archived returning id',[...values,p.archived,id])
-      if(!rows.length)throw Error()
+        await query('insert into products(name,category,description,price,stock,photo_path,published,collection,finder_tags,purity,weight_g,weight_basis,length_value,length_unit) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id',values):
+        await query('update products set name=$1,category=$2,description=$3,price=$4,stock=$5,photo_path=$6,published=$7,collection=$8,finder_tags=$9,purity=$10,weight_g=$11,weight_basis=$12,length_value=$13,length_unit=$14,archived=$15 where id=$16 and not archived and stock=$17 and revision=$18 returning id',[...values,p.archived,id,filter('stock'),filter('revision')])
+      if(!rows.length){res.statusCode=406;return send({code:'PGRST116',message:'Product changed'})}
       return send(rows[0])
     }
     if(path.startsWith('/storage/v1/object/')){
@@ -194,6 +208,7 @@ async function handle(req,res){
   }catch(e){console.log(method,path,e.code||'denied');res.statusCode=403;send({message:'denied'})}
 }
 const app=await vite({envDir:false,define:{
+  'import.meta.env.VITE_PRACTICE':JSON.stringify(sample&&!mail),
   'import.meta.env.VITE_LOCAL_SESSION':JSON.stringify('local-'+randomUUID()),
   'import.meta.env.VITE_OWNER_MAIL_ENABLED':JSON.stringify(Boolean(mail)),
   'import.meta.env.VITE_ORDER_TEST':JSON.stringify(orders),
@@ -223,6 +238,7 @@ if(mail){
   console.log('Owner test emails enabled. Use fictional orders only.')
   async function drain(){
     try{
+      if(process.argv.includes('--stock-email'))await processStock(db,mail)
       const result=await processAlert(db,mail)
       if(result)console.log('Owner email status: '+result)
     }

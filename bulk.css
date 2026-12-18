@@ -1,0 +1,32 @@
+.admin:has(.bulk){max-width:950px}
+.admin:has(.bulk)>.galleryLink,.admin:has(.bulk)>.row>a{display:none}
+.bulk [role=status]{margin:16px 0;font-weight:600}
+.bulk .filePick{justify-content:center;margin:16px 0 8px}
+.batchCard{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:18px}
+.batchTitle,.angleList{display:flex;align-items:center;gap:8px}
+.batchTitle{justify-content:space-between;font-size:14px;margin-bottom:8px}
+.batchTitle button,.batchSource button{min-height:44px;text-decoration:underline}
+.batchSource{display:grid;grid-template-columns:42% 1fr;gap:12px;align-content:start;min-width:0}
+.batchSource>a img{width:100%;aspect-ratio:1;object-fit:contain}
+.labelText{grid-column:2;grid-row:1;font-size:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.labelText p{margin:6px 0}
+.batchSource :is(.angleList,button.inline){grid-column:1/-1}
+.angleList{flex-wrap:wrap;margin-top:8px}
+.angleList button{padding:2px;border:2px solid transparent;border-radius:10px}
+.angleList button[aria-pressed=true]{border-color:var(--ink)}
+.angleList button :is(img,.photo){width:54px;height:54px;object-fit:cover;border-radius:6px}
+.batchFields,.admin .pair>*,.admin .pair :is(input,select){min-width:0}
+.admin .pair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.batchFields .pair label{margin:0 0 12px}
+.admin .batchCheck{display:flex;align-items:center;min-height:48px;gap:10px;margin:0}
+.batchCheck input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--ink)}
+.checkMeasure{padding:12px;background:var(--champagne);border-left:3px solid var(--gold);font-size:14px}
+.batchSave{position:sticky;bottom:0;background:var(--paper);border-top:1px solid var(--line);padding:8px 0 calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px;z-index:2}
+.batchSave small{grid-column:1/-1;overflow-wrap:anywhere;max-height:15vh;overflow:auto}
+.admin .batchSave .button{padding:0 5px;text-align:center;justify-content:center;min-height:48px}
+@media(min-width:720px){
+  .batchReview{display:grid;grid-template-columns:38% minmax(0,1fr);gap:24px}
+  .batchSource{display:flex;flex-direction:column}
+  .batchCard{padding:22px}
+  .batchFields>label:first-child{margin-top:0}
+}

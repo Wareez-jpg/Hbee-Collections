@@ -73,3 +73,12 @@ export function verifiedUpdate(order,proof,event,token,origin){
   const content=render(order,event,trackingUrl(origin,token),false)
   return {key:'customer/'+order.id+'/'+event,message:{...content,to:[order.email]}}
 }
+
+// Local inbox uses the unique (order_id, status) history as its permanent record.
+// Generate only the selected notice and never attach a recipient or call Resend.
+export function localNotice(order,event,token,origin){
+  if(order?.payment!=='test'||!['Shipped','Delivered','Cancelled'].includes(event)||
+     !order.order_events.some(entry=>entry.status===event)||
+     new URL(origin).hostname!=='127.0.0.1')return null
+  return render(order,event,trackingUrl(origin,token),true)
+}

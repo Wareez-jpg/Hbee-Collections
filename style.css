@@ -226,3 +226,5 @@ header .tools .themeSwitch{position:static;width:clamp(36px,11vw,44px)}
   .ranges{grid-template-columns:repeat(3,minmax(0,1fr));gap:4%}
   .ranges>div:only-child{grid-column:1/-1}
 }
+
+.practiceSwitch{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;background:var(--champagne);font-size:13px}.practiceSwitch button{min-height:44px;text-decoration:underline}

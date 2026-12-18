@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import {overview} from '../business.js'
+
+const now=new Date(2026,11,18,15)
+const sale=(day,qty,more={})=>({
+  payment:'paid',fulfilment:'Delivered',subtotal:qty*10.25,total:qty*10.25+500,
+  order_events:[{status:'Delivered',created_at:new Date(2026,11,day,10).toISOString()}],
+  order_items:[{product_id:'a',name:'Ring',quantity:qty}],...more
+})
+const orders=[sale(18,1),sale(14,2),sale(13,3),sale(0,4),
+  sale(18,20,{payment:'test'}),sale(18,10,{payment:'refunded'}),
+  sale(18,5,{fulfilment:'Shipped'}),sale(18,2,{fulfilment:'Cancelled'}),
+  sale(18,2,{order_items:[{product_id:'b',name:'Ring',quantity:2}]})]
+const piece={id:'a',name:'Ring',stock:2,price:'12.56'}
+const products=[piece,{...piece,stock:3,price:null},{...piece,archived:true},
+  {...piece,demo:true},{...piece,name:'Test necklace'},{...piece,stock:0}]
+const report=overview(orders,products,now)
+assert.equal(report.total,8)
+assert.equal(report.completed,5)
+assert.equal(report.tests,1)
+assert.deepEqual(report.revenue.map(r=>r.amount),[30.75,51.25,82])
+assert.deepEqual(report.sellers.map(p=>p.units),[10,2])
+assert.deepEqual(report.inventory,{units:5,unpriced:3,value:25.12,low:[piece]})
+const empty=overview([sale(18,1,{payment:'test'})],[],now)
+assert.equal(empty.total,0)
+assert.equal(empty.completed,0)
+assert.equal(empty.sellers.length,0)
+assert.equal(empty.inventory.value,0)
+assert.equal(overview([sale(18,1,{order_events:[]})],[],now).missingDate,1)
+console.log('PASS: sales exclusions, local date boundaries, best sellers and inventory valuation')

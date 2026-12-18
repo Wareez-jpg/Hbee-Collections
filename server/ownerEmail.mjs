@@ -44,12 +44,15 @@ export function ownerMessage(order,items){
 }
 
 export async function sendAlert(settings,order,items,request=fetch){
-  const message=ownerMessage(order,items)
+  return sendOwnerMail(settings,ownerMessage(order,items),'hbee/test-order/'+order.id,request)
+}
+
+export async function sendOwnerMail(settings,message,key,request=fetch){
   try{
     const response=await request('https://api.resend.com/emails',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
       headers:{Authorization:'Bearer '+settings.key,'Content-Type':'application/json',
-        'Idempotency-Key':'hbee/test-order/'+order.id},
+        'Idempotency-Key':key},
       body:JSON.stringify({...message,from:'Hbee Collections <onboarding@resend.dev>',to:[settings.to]})
     })
     if(!response.ok)return {failure:'HTTP '+response.status,retry:response.status===429||response.status>=500}

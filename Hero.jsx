@@ -1,10 +1,11 @@
+import {initialSlides,startCarousel} from './carousel'
 import React,{useEffect,useRef,useState} from 'react'
 import {ArrowRight,ChevronLeft,ChevronRight,Pause,Play} from 'lucide-react'
 
 import {client,usePhoto} from './productStore'
-import {originals,initialSlides,readShow,gallery} from './slideshow'
+import {originals,readShow,gallery} from './slideshow'
 
-export function SlidePhoto({name,file}){
+export function SlidePhoto({name,file,onFailure}){
   const original=originals[name]
   const photo=usePhoto(file||original?null:name,gallery)
   const [local,setLocal]=useState('')
@@ -14,10 +15,13 @@ export function SlidePhoto({name,file}){
     setLocal(url)
     return ()=>URL.revokeObjectURL(url)
   },[file])
+  useEffect(()=>{
+    if(photo?.error)onFailure?.(name)
+  },[photo?.error,name,onFailure])
   if(original?.tile)return <div className="tile" role="img" aria-label={original.alt}
     style={{backgroundPosition:original.tile}}/>
   const src=original?.src||local||photo?.src
-  return src?<img src={src} alt={original?.alt||'Hbee Collections jewellery'}/>:
+  return src?<img onError={()=>onFailure?.(name)} src={src} alt={original?.alt||'Hbee Collections jewellery'}/>:
     <span className="slidePlaceholder">{photo?.error?'Photo unavailable':''}</span>
 }
 
@@ -36,22 +40,20 @@ export default function Hero({hasProducts}){
     window.addEventListener('focus',refresh)
     return ()=>{active=false;window.removeEventListener('focus',refresh)}
   },[])
-  const visible=slides.filter(key=>!originals[key]?.tile)
-  return <Carousel key={visible.join(',')} slides={visible.length?visible:['cover']} hasProducts={hasProducts}/>
+  const [failed,setFailed]=useState([])
+  const visible=slides.filter(key=>!failed.includes(key))
+  const skip=React.useCallback(key=>setFailed(old=>old.includes(key)?old:[...old,key]),[])
+  return <Carousel key={visible.join(',')} slides={visible.length?visible:['cover']} hasProducts={hasProducts} skip={skip}/>
 }
 
-function Carousel({slides,hasProducts}){
+function Carousel({slides,hasProducts,skip}){
   const [index,setIndex]=useState(0)
-  const [paused,setPaused]=useState(false)
+  const [paused,setPaused]=useState(()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const start=useRef(null)
   function step(direction){
     setIndex(i=>(i+direction+slides.length)%slides.length)
   }
-  useEffect(()=>{
-    if(paused || slides.length<2)return
-    const timer=setInterval(()=>{if(!document.hidden)step(1)},5500)
-    return ()=>clearInterval(timer)
-  },[paused,slides.length])
+  useEffect(()=>startCarousel(slides.length,paused,()=>step(1)),[paused,slides.length])
   function swipe(event){
     if(slides.length<2 || !start.current)return
     const end=event.changedTouches[0]
@@ -63,7 +65,7 @@ function Carousel({slides,hasProducts}){
     onTouchStart={e=>start.current=e.touches[0]} onTouchEnd={swipe}>
     {slides.map((slide,i)=><div key={slide} aria-hidden={index!==i}
       className={'scene '+(i===index?'current':'')+(originals[slide]?.tile?' sample':'')}>
-      <SlidePhoto name={slide}/>
+      <SlidePhoto name={slide} onFailure={skip}/>
     </div>)}
     <div className="heroCopy">
       <h1>Jewellery for<br/><i>everyone.</i></h1>

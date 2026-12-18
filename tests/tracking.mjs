@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {db,admin,other,asUser} from './fixture.mjs'
-import {previewUpdates,verifiedUpdate} from '../server/customerUpdates.mjs'
+import {previewUpdates,verifiedUpdate,localNotice} from '../server/customerUpdates.mjs'
 import {randomUUID} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 
@@ -39,6 +39,19 @@ assert.deepEqual((await track(token)).history.map(e=>e.status),['Received','Proc
 await advance(b.id,'Received','Cancelled')
 assert.equal((await track(await getLink(admin,b.id))).fulfilment,'Cancelled')
 const order={...a,order_items:[{name:'Test <ring>',quantity:1,unit_price:12500}]}
+const local='http://127.0.0.1:5186'
+const delivered={...order,tracking:'SHIP-TEST',order_events:(await track(token)).history}
+for(const event of ['Shipped','Delivered']){
+  const notice=localNotice(delivered,event,token,local)
+  assert.ok(notice.html.includes('SHIP-TEST')&&notice.html.includes('#track/'+token))
+  assert.ok(!notice.to&&!notice.html.includes(buyer.email))
+}
+for(const event of ['Received','Refunded','Cancelled','Processing'])assert.equal(localNotice(delivered,event,token,local),null)
+const cancelled={...order,order_events:[{status:'Cancelled'}]}
+assert.match(localNotice(cancelled,'Cancelled',token,local).text,/cancelled/)
+assert.equal(localNotice(cancelled,'Delivered',token,local),null)
+assert.equal(localNotice(delivered,'Shipped',token,'https://example.test'),null)
+console.log('PASS: local inbox only includes recorded fulfilment events without recipients')
 const previews=previewUpdates(order,token,'http://127.0.0.1:5242')
 assert.equal(previews.length,5)
 for(const m of previews){

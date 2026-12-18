@@ -16,4 +16,7 @@ export async function seedLocal({db,once},sample){
         [randomUUID(),JSON.stringify([{...item,qty:2}]),JSON.stringify(buyer),area.id,area.fee])
     }
   })
+  if(sample)await once('practice finder tags',tx=>tx.query(
+    "update products set finder_tags=$1 where name='Test necklace' and finder_tags='{}'",
+    [['simple','gift','everyday','wedding','unisex']]))
 }

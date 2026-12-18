@@ -1,7 +1,11 @@
+import {practising} from './practice'
+import Customers from './Customers'
+import {isPlaceholder} from './storefront'
+import BusinessOverview from './BusinessOverview'
 import {deliveryChoices} from './storefront'
 import {whatsapp,instagram} from './shopSettings'
 import React,{useState,useEffect} from 'react'
-import {ChevronRight,Package,Truck,ArrowLeft} from 'lucide-react'
+import {ChevronRight,ArrowLeft} from 'lucide-react'
 import {client,checked} from './productStore'
 import {priceLabel} from './finder'
 import './orders.css'
@@ -27,7 +31,7 @@ export function Checkout({items,subtotal,finish}){
     client.from('delivery_areas').select('*').order('name').then(result=>{
       if(result.error)fail('Could not load delivery options. Refresh to try again.')
       else{
-        const active=deliveryChoices(result.data)
+        const active=deliveryChoices(result.data,practising)
         setZones(active)
 
       }
@@ -54,8 +58,9 @@ export function Checkout({items,subtotal,finish}){
   if(!zones)return error?<p role="alert">{error}</p>:null
   if(!zones.length)return <>
     <div className="row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+    {practising?<p>Enable Test area under Orders &amp; delivery → Delivery settings to practise checkout.</p>:<>
     <p>Please contact Hbee to confirm delivery options for your area.</p>
-    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact Hbee</a>
+    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact Hbee</a></>}
   </>
   return <form className="admin guest" onSubmit={submit} autoComplete="off">
     <fieldset disabled={busy}>
@@ -136,6 +141,47 @@ function EmailPreview({order}){
   </details>
 }
 
+function LocalInbox({orders,low}){
+  const [open,select]=useState('')
+  const [message,setMessage]=useState(null)
+  const notices=orders.filter(o=>o.payment==='test').flatMap(order=>
+    order.order_events.filter(e=>['Shipped','Delivered','Cancelled'].includes(e.status))
+      .map(e=>({...e,key:order.id+e.status,order}))
+  ).sort((a,b)=>b.created_at.localeCompare(a.created_at))
+  useEffect(()=>{
+    if(!open)return
+    const item=notices.find(n=>n.key===open)
+    if(!item)return
+    let active=true
+    client.rpc('local_notice',{order_key:item.order.id,event:item.status})
+      .then(({data})=>{if(active)setMessage(data||false)})
+      .catch(()=>{if(active)setMessage(false)})
+    return ()=>{active=false}
+  },[open,orders])
+  return <section className="localInbox">
+    <h2>Local inbox</h2>
+    <details><summary>Low stock · {low.length} active alerts</summary>
+      <small>Owner preview · Published pieces with one or two left. Restocking above two clears an alert.</small>
+      {low.map(p=><div className="lineItem" key={p.id}><span>{p.name}</span><strong>{p.stock} left</strong></div>)}
+    </details>
+    <p>Shipping, delivery and cancellation messages appear here when you change an order. No customer email is sent.</p>
+    {!notices.length&&<small>No order updates yet.</small>}
+    {notices.map(n=><div key={n.key}>
+      <button className="orderRow" aria-expanded={open===n.key} onClick={()=>{
+        setMessage(null);select(open===n.key?'':n.key)
+      }}>
+        <span><strong>{n.status}</strong><small>{n.order.reference}</small></span>
+        <small>{date(n.created_at)}</small><ChevronRight size={16}/>
+      </button>
+      {open===n.key&&(message===false?<p role="alert">Message unavailable. The tracking link may have expired.</p>:
+        !message?<p role="status">Loading…</p>:<>
+          <iframe title={n.status+' email'} sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={message.html}/>
+          <a className="inline" href={'#admin/orders/'+n.order.reference}>View order <ChevronRight size={16}/></a>
+        </>)}
+    </div>)}
+  </section>
+}
+
 function Detail({order:o,back,reload}){
   const [link,setLink]=useState('')
   useEffect(()=>{
@@ -208,13 +254,13 @@ export default function Orders({back,reference}){
     Promise.all([
       client.from('orders').select('*,order_items(*),order_events(*)').order('created_at',{ascending:false}).then(checked),
       client.from('delivery_areas').select('*').order('name').then(checked),
-      client.from('products').select('id,name,published,stock').eq('published',true).then(checked)
+      client.from('products').select('id,name,published,stock,price,demo,archived').then(checked)
     ]).then(([orders,zones,products])=>{
-      if(active)setData({orders,zones,low:products.filter(p=>p.stock<=2)})
+      if(active)setData({orders,zones,products,low:products.filter(p=>p.published&&!p.archived&&!p.demo&&!isPlaceholder(p.name)&&p.stock>0&&p.stock<=2)})
     }).catch(()=>{if(active)show('Unable to load orders. Check database setup and refresh.')})
     return ()=>{active=false}
   },[revision])
-  const {orders=[],zones=[],low=[]}=data||{}
+  const {orders=[],zones=[],products=[],low=[]}=data||{}
   const current=orders.find(o=>o.reference===reference)
   function list(){location.hash='admin/orders';show('')}
   const matches=orders.filter(o=>(filter==='All'||o.fulfilment===filter)&&
@@ -230,9 +276,9 @@ export default function Orders({back,reference}){
         <p>This order could not be found. Check the reference and try again.</p>
         <button className="button" onClick={list}>All orders</button>
       </section>:<>
-      <div className="orderTabs">{['Orders','Delivery settings'].map(t=>
-        <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);show('')}}>{t==='Orders'?<Package/>:<Truck/>}{t}</button>)}</div>
-      {tab==='Delivery settings'?<>
+      <div className="orderTabs">{['Orders','Overview',...(testOrders?['Customers','Local inbox']:[]),'Delivery settings'].map(t=>
+        <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);show('')}}>{t}</button>)}</div>
+      {tab==='Overview'?<BusinessOverview orders={orders} products={products} money={money}/>:tab==='Local inbox'&&testOrders?<LocalInbox orders={orders} low={low}/>:tab==='Customers'&&testOrders?<Customers orders={orders}/>:tab==='Delivery settings'?<>
         <h2>Delivery settings</h2>
         <p>Fees apply to new checkouts only. Uncheck an area to hide it.</p>
         {zones.map(z=><AreaForm key={z.id} zone={z} reload={reload}/>)}
@@ -243,7 +289,7 @@ export default function Orders({back,reference}){
           <div>New orders<strong>{orders.filter(o=>o.fulfilment==='Received').length}</strong></div>
           <div>Test value · active<strong>{money(orders.filter(o=>!['Cancelled','Delivered'].includes(o.fulfilment)).reduce((v,o)=>v+Number(o.total),0))}</strong></div>
         </div>
-        <details><summary>Low stock · {low.length} with two or fewer left</summary>
+        <details><summary>Low stock · {low.length} with one or two left</summary>
           {low.map(p=><p key={p.id}>{p.name} · {p.stock} left</p>)}</details>
         <label>Find an order<input type="search" placeholder="Reference or customer" value={query} onChange={e=>search(e.target.value)}/></label>
         <div className="stockFilters">{['All','Received','Processing','Shipped','Delivered','Cancelled'].map(f=>

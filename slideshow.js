@@ -1,3 +1,4 @@
+import {visibleSlides} from './carousel'
 import {client,checked} from './productStore'
 
 export const originals={
@@ -7,11 +8,11 @@ export const originals={
   links:{tile:'right bottom',alt:'Oval link bracelet'},
   hoops:{tile:'left top',alt:'Sculpted hoops'}
 }
-export const initialSlides=Object.keys(originals)
 export const gallery=client?.storage.from('hero-photos')
 
 export async function readShow(){
-  return checked(await client.from('homepage').select('*').eq('id',1).single())
+  const row=checked(await client.from('homepage').select('*').eq('id',1).single())
+  return {...row,slides:visibleSlides(row.slides)}
 }
 
 export async function saveShow(previous,entries){

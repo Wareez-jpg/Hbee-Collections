@@ -1,3 +1,4 @@
+import {practising,switchPractice} from './practice'
 import Tracking from './Tracking'
 import ShopMenu from './ShopMenu'
 import Hero from './Hero'
@@ -12,6 +13,17 @@ import {useCatalogue,usePhoto} from './productStore'
 import Finder from './Finder.jsx'
 import {priceLabel} from './finder.js'
 import {instagram,whatsapp,phone,call,caption} from './shopSettings'
+
+function ProductPhotos({piece}){
+  const [index,show]=useState(0)
+  const paths=[piece.photo_path,...(piece.angle_paths||[])]
+  if(paths.length===1)return <Photo product={piece}/>
+  return <div>
+    <Photo product={{...piece,photo_path:paths[index]||paths[0]}}/>
+    <div className="angleList">{paths.map((path,i)=><button key={path} aria-label={'View photo '+(i+1)}
+      aria-pressed={index===i} onClick={()=>show(i)}><Photo product={{...piece,photo_path:path}}/></button>)}</div>
+  </div>
+}
 
 function Photo({product:p}) {
   const photo=usePhoto(p.photo_path)
@@ -66,8 +78,8 @@ function App(){
   const findProduct=key=>products.find(p=>p.id===key)
   const [menu,setMenu] = useState(false)
   const [query,search] = useState('')
-  const [cart,setCart] = useStored('hbee-cart',{})
-  const [saved,save] = useStored('hbee-saved',[])
+  const [cart,setCart] = useStored(practising?'practice-cart':'hbee-cart',{})
+  const [saved,save] = useStored(practising?'practice-saved':'hbee-saved',[])
 
   useEffect(()=>{
     function navigate(){
@@ -130,6 +142,11 @@ function App(){
       {saved.some(findProduct)?cards(products.filter(p=>saved.includes(p.id))):<><p>Tap a heart in the shop to save a piece here.</p><a className="button" href="#shop">Explore the shop</a></>}</section>
     if(page==='shop'||page==='search'){
       const {group,category,matches}=section(route)
+      if(practising&&!products.length)return <section className="wrap">
+        <h2>Practice piece unavailable</h2>
+        <p>Exit practice, open Test necklace in Products, then restock and publish it to try another checkout.</p>
+        <button className="button" onClick={()=>switchPractice(false)}>Return to Products</button>
+      </section>
       if(!products.length && page!=='search')return <section className="wrap">
         <h2>{category||group?.title||'Our collections'}</h2>
         <CollectionGuide group={group} category={category}/>
@@ -148,9 +165,11 @@ function App(){
     if(page==='product' && !p)return <p className="wrap">Piece unavailable. <a href="#shop">Back to shop →</a></p>
     if(page==='product' && p) return <section className="wrap detail">
       <a className="inline" href="#shop"><ArrowLeft size={18}/> Back to shop</a>
-      <div className="split"><Photo product={p}/><div>
+      <div className="split"><ProductPhotos key={p.id} piece={p}/><div>
+        {p.weight_g&&<small>{p.weight_g} g {p.weight_basis==='pair'?'per pair':p.weight_basis==='each'?'per earring':''}</small>}
+        {p.length_value&&p.length_unit&&<small>Length · {p.length_value} {p.length_unit}</small>}
         <small>{p.collection && groupFor(p.collection)?.title+' · '}{p.category}</small><h2>{p.name}</h2>
-        {p.description&&<p>{p.description}</p>}<p className="piecePrice">{priceLabel(p)}</p>
+        {p.purity&&<p>Gold purity · {p.purity}</p>}{p.description&&<p>{p.description}</p>}<p className="piecePrice">{priceLabel(p)}</p>
         <div className="actions">{eligible(p)?<button className="button" disabled={cart[id]>=Math.min(99,p.stock)} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
         {cart[id]>=Math.min(99,p.stock)?'Stock limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:<a className="button" href={whatsapp?whatsapp+'?text='+encodeURIComponent('Hi Hbee! Could you tell me more about '+p.name+'?'):instagram} target="_blank" rel="noreferrer">Ask about this piece</a>}{favourite(p)}</div>
       </div></div></section>
@@ -178,6 +197,7 @@ function App(){
     </section>
   }
   return <>
+    {practising&&<div className="practiceSwitch">Practice catalogue · Fictional data <button onClick={()=>switchPractice(false)}>Exit practice</button></div>}
     <header className={testOrders?"bagHeader":""}>
       <div className="mobile">
         <button className="icon" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>

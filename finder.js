@@ -1,3 +1,4 @@
+import {matchesTags} from './attributes.js'
 import {currency} from './shopSettings.js'
 import {products} from './catalogue.js'
 
@@ -8,7 +9,8 @@ const purposes = {
 }
 const styles = {
   simple:/\b(simple|minimal\w*|classic|dainty|delicate|subtle|understated)\b/,
-  bold:/\b(bold|chunky|statement|dramatic|sculpt\w*)\b/,
+  statement:/\bstatement\b/,
+  bold:/\b(bold|chunky|dramatic|sculpt\w*)\b/,
   elegant:/\b(elegant|dressy|glam\w*|fancy)\b/
 }
 function match(patterns,text){
@@ -58,7 +60,11 @@ const types=[
 ]
 
 export function respond(input,previous={},list=products,code=currency){
-  const text=input.toLowerCase().trim()
+  const raw=input.toLowerCase().trim()
+  // "under 18k" is a price. Only read shorthand as purity before a piece or metal.
+  const purity=[...raw.matchAll(/\b(18|21|22|24)\s*(?:karats?|carats?|kt|k(?=\s+(?:gold|necklaces?|earrings?|rings?|bracelets?|bangles?|anklets?|sets?|chains?|pendants?|jewellery)\b))\b(?:\s+gold(?! bars?))?/g)]
+    .find(m=>!/(?:under|below|budget|maximum|less than|up to|₦|ngn|<)\s*$/.test(raw.slice(0,m.index)))
+  const text=purity?(raw.slice(0,purity.index)+raw.slice(purity.index+purity[0].length)).trim():raw
   const state={...previous}
   const handoff = (topic='question')=>({state,topic})
   if(/\b(custom\w*|bespoke|personal\w*|engrav\w*)\b/.test(text)) return handoff('custom')
@@ -70,16 +76,22 @@ export function respond(input,previous={},list=products,code=currency){
   const style=match(styles,request)
   const category=types.find(([pattern])=>pattern.test(text))?.[1]
   const keyword=text.replace(/(leg|hand) chains?/g,'').match(/\b(hoop|pendant|coin|wave|link|stud|chain|choker|cuff|stack|drop)s?\b/)?.[1]
+  const event=request.match(/\b(wedding|birthday|party)\b/)?.[1]
+  const audience=text.match(/\b(men|women|unisex)\b(?!['’]?s? rings?\b)/)?.[1]
+  if(purity)state.purity=purity[1]+'k'
+  if(audience)state.audience=audience
+  if(purpose||event)state.event=event
+  if(text==='any style')delete state.style
   const limit=budget(text,code)
   if(limit!==undefined) state.limit=limit
-  if(purpose) state.purpose=purpose
+  if(purpose) state.purpose=event==='birthday'&&!/gifts?|presents?/.test(text)?'occasion':purpose
   if(style) state.style=style
   if(category || keyword){
     state.category=category
     state.keyword=keyword
   }
   if(/\b(watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?)\b/.test(text)) state.category=[]
-  else if(!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return handoff()
+  else if(!audience&&!purity&&!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return handoff()
 
   const noMatch = message=>({state,message,items:[]})
   if(state.limit?.invalid) return noMatch(code?
@@ -90,14 +102,13 @@ export function respond(input,previous={},list=products,code=currency){
     if(!p.demo && !(Number.isInteger(p.stock) && p.stock>0)) return false
     if(state.category && !state.category.includes(p.category)) return false
     if(state.keyword && !(p.name+' '+p.description).toLowerCase().includes(state.keyword)) return false
-    if(state.style && !p.styles?.includes(state.style)) return false
-    if(state.purpose && !p.for?.includes(state.purpose)) return false
+    if(!matchesTags(p,state))return false
     if(!state.limit) return true
     if(!priced(p,code)) return false
     return state.limit.exclusive?p.price<state.limit.max:p.price<=state.limit.max
   })
   if(!matches.length) return noMatch(state.limit?'No listed piece matches within your budget.':'I couldn’t find a matching piece in this collection.')
-  const choices=Object.keys(styles).filter(s=>matches.some(p=>p.styles?.includes(s)) && matches.some(p=>!p.styles?.includes(s)))
+  const choices=Object.keys(styles).filter(s=>matches.some(p=>matchesTags(p,{style:s})) && matches.some(p=>!matchesTags(p,{style:s})))
   if(!text.includes("any style") && !state.asked && !state.style && matches.length>1 && choices.length>0){
     return {state:{...state,asked:true},message:'Which style feels right?',choices:[...choices,'Any style']}
   }

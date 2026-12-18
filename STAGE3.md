@@ -71,3 +71,23 @@ With npm.cmd run dev running, open http://127.0.0.1:5186/#admin. Use the disposa
 Preview customer emails shows five sample messages. No emails leave this preview. The payment and refund scenarios illustrate future verified events. Connecting automatic customer emails still requires a trusted payment source, a durable sending queue and an approved sender.
 
 The third local migration is 20261218000200_tracking.sql. It follows the owner alerts migration. All three remain local.
+
+## Business overview and local inbox
+
+Open Orders & delivery, then Overview. Total orders excludes test orders. Completed sales and best sellers use paid, delivered orders only. Sales revenue uses the delivery date on the device and the merchandise subtotal before delivery fees. Weeks start on Monday. Inventory includes non-archived drafts, excludes practice items and reports missing prices separately. The current database only permits test orders, so sales figures stay at zero. Paid examples run only in automated tests.
+
+Local inbox lists one message per recorded shipping, delivery or cancellation event. Select a message to view it. The server renders it from the saved order and its private tracking link. These messages stay on this computer. Delivery to an inbox, payment confirmations and refunds still require separate setup and verification.
+
+### Local business tools
+
+Orders & delivery → Customers groups guest orders by trimmed, lowercase email. Contact details come from the latest order. Shared addresses can group different people. Follow-up flags persist on this PC and do not edit order history. Test customers stay separate. Returning means two or more paid, delivered orders.
+
+Local inbox shows current low stock for published, non-practice products. Normal dev mode sends nothing. The isolated owner mail server requires an additional explicit --stock-email flag to send stock messages to the configured test owner. This also enables the existing order email worker when used with --owner-email. Use only fictional data in that session. An alert records the count when stock reaches one or two, clears outside that range or on unpublishing, and retries temporary failures up to four attempts. The mail server has its own temporary database. No hosted migration or real delivery has been performed.
+
+### Local review fixes
+
+Use npm run dev and open /#admin. Open practice catalogue switches this tab to Test necklace and Test area with a separate bag. Use fictional details. If depleted, restock and publish Test necklace in Products. Keep Test area active in Delivery settings. Exit practice returns to the admin. The regular shop continues to hide fixtures.
+
+Finder preferences & purity is optional. Only select verified tags. Existing pieces have no inferred attributes. Reopen the product after a conflicting save. A revision changes on every product update, including sales and cancellations. Before a later hosted release, apply 20261218000300_product_revision.sql followed by 20261218000400_finder_tags.sql after the existing migrations. The local database runs them automatically.
+
+The slideshow editor ignores legacy sample tiles. Add a second approved photo to enable rotation. Reduced motion starts paused. The original cover can be restored from the editor.

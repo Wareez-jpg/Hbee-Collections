@@ -66,6 +66,9 @@ export default function SlideshowAdmin({back}){
     <h2>Homepage slideshow</h2>
     <p>Use up to 10 photos. The first one opens the homepage. Changes appear when you save.</p>
     {saved?<fieldset disabled={busy}>
+      <p role="status">{entries.length===1?'One photo shows as a still image. Add another approved photo to start the slideshow.':entries.length+' photos · Changes every 5.5 seconds. Visitors can pause or swipe.'}</p>
+      {entries.length<10&&!entries.some(e=>e.key==='cover')&&
+        <button type="button" className="inline" onClick={()=>change([{key:'cover'},...entries])}>Restore original cover</button>}
       {entries.length<10&&<label className="button filePick"><Plus size={18}/>Add photos
         <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={e=>choose(e)}/>
       </label>}

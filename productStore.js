@@ -1,3 +1,4 @@
+import {practising} from './practice'
 import {shopPieces} from './storefront'
 import {createClient} from '@supabase/supabase-js'
 import {useEffect,useState} from 'react'
@@ -19,7 +20,7 @@ export async function catalogueRows(admin=false){
   let query=client.from('products').select('*').order('created_at',{ascending:false})
   if(!admin) query=query.eq('published',true)
   const rows=checked(await query)
-  if(!admin)return shopPieces(rows)
+  if(!admin)return shopPieces(rows,practising)
   return rows.filter(row=>row.demo===false && !/^demo(?:\s|$)/i.test(row.name))
 }
 
@@ -58,10 +59,11 @@ export function usePhoto(path,bucket=photos){
 export async function deleteArchived(item){
   const deleted=checked(await client.from('products').delete()
     .eq('id',item.id).eq('archived',true).select('photo_path').single())
-  if(!deleted.photo_path)return true
+  const paths=[deleted.photo_path,...(item.angle_paths||[])].filter(Boolean)
+  if(!paths.length)return true
   try{
-    const removed=checked(await photos.remove([deleted.photo_path]))
-    return removed.length>0
+    const removed=checked(await photos.remove(paths))
+    return removed.length===paths.length
   }catch{return false}
 }
 
@@ -78,6 +80,10 @@ export async function saveProduct(original,fields,photo){
   const table=client.from('products')
   let request=original.id?table.update(values).eq('id',original.id):table.insert(values)
   if(original.id && original.archived!==undefined)request=request.eq('archived',original.archived)
+  if(original.id){
+    request=request.eq('stock',original.stock)
+    if(original.revision!=null)request=request.eq('revision',original.revision)
+  }
   const result=await request.select("id").single()
   if(result.error && photo) await photos.remove([path])
   checked(result)
@@ -86,9 +92,9 @@ export async function saveProduct(original,fields,photo){
 
 // Resize and re-encode to remove phone location metadata.
 export async function preparePhoto(file){
-  if(file.size>20000000 || !['image/jpeg','image/png','image/webp'].includes(file.type))
+  if(file.size>20000000 || !['image/jpeg','image/png','image/webp','image/heic','image/heif'].includes(file.type))
     throw Error('Select a JPEG, PNG or WebP up to 20 MB.')
-  const bitmap=await createImageBitmap(file)
+  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'})
   const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height))
   const canvas=document.createElement('canvas')
   canvas.width=Math.max(1,Math.round(bitmap.width*scale))

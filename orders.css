@@ -35,3 +35,15 @@
   header.bagHeader .tools .icon{margin-top:18px}
   .item .step{flex-wrap:wrap;gap:0}
 }
+
+.orderTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border:0}
+.orderTabs button{justify-content:center;text-align:center;border-radius:8px;border:1px solid var(--line);font-size:14px}
+.orderTabs [aria-pressed=true]{background:var(--champagne);border-color:var(--gold)}
+.orders .lineItem strong{flex-shrink:0}
+.business h3{margin-top:26px}
+.business .lineItem{font-variant-numeric:tabular-nums}
+.localInbox iframe{width:100%;height:min(580px,65vh);border:0;margin-top:12px}
+.localInbox [aria-expanded=true] svg{transform:rotate(90deg)}
+
+.orders summary small{display:block;margin:5px 0 0 18px}
+@media(min-width:540px){.orderTabs{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}}

@@ -1,3 +1,4 @@
+import {matchReason} from './attributes'
 import React,{useState,useRef,useEffect} from 'react'
 import {Sparkles,ArrowRight,ArrowUp,X,Gift,Sun,PartyPopper,MessageCircle,ChevronRight} from 'lucide-react'
 import {quickOptions,instagram,whatsapp,currency,phone,call} from './shopSettings'
@@ -70,10 +71,11 @@ export default function Finder({cards,products,product,route}){
           <div className="request">{requests.join(' · ')}</div>
           <p role="status">{result.message}</p>
           {result.choices?.map(choice=><button className="choice" key={choice} onClick={()=>ask(choice)}>{choice}</button>)}
-          {result.items?.length>0&&cards(result.items,enquire)}
+          {result.items?.length>0&&cards(result.items.map(p=>({...p,reason:matchReason(p,state)})),enquire)}
           {result.items?.length===0&&<>
             {state.limit?<button className="choice" onClick={()=>ask('remove budget','Remove budget')}>Remove budget</button>:
               state.style?<button className="choice" onClick={()=>ask('any style','Any style',{...state,style:null})}>Any style</button>:
+              state.purpose?<button className="choice" onClick={()=>ask('show all','Any occasion',{...state,purpose:null,event:null})}>Any occasion</button>:
               <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null})}>Any piece</button>}
             <p>Try changing one preference or contact Hbee.</p>
           </>}

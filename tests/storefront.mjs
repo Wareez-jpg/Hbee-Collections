@@ -17,3 +17,6 @@ assert.equal(entries[1].description,'Placeholder text')
 const area={name:'Area 1',active:true}
 assert.deepEqual(deliveryChoices([{name:'Test area',active:true},area,{...area,active:false}]),[area])
 console.log('PASS: storefront filters practice content without changing admin records')
+
+assert.deepEqual(shopPieces(entries,true).map(p=>p.name),['Test necklace'])
+assert.deepEqual(deliveryChoices([{name:'Test area',active:true},area],true).map(z=>z.name),['Test area'])

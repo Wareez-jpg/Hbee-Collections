@@ -1,3 +1,9 @@
+import './bulk.css'
+import Measurements from './Measurements'
+import {measurementIssue,measurements} from './bulk'
+import {isPlaceholder} from './storefront'
+import {canPractise,practising,switchPractice} from './practice'
+import {tagGroups,purities} from './attributes'
 import AdminWelcome from './AdminWelcome'
 import Orders,{orderAdmin} from './Orders'
 import SlideshowAdmin from './SlideshowAdmin'
@@ -8,13 +14,16 @@ import {client,checked,catalogueRows,deleteArchived,saveProduct,preparePhoto,use
 import {currency} from './shopSettings'
 import './admin.css'
 
+const BulkAdd=React.lazy(()=>import('./BulkAdd'))
+
 function Thumbnail({path}){
   const photo=usePhoto(path)
   if(!photo?.src) return <span className="placeholder">{photo?.error?'Retry photo':<Camera/>}</span>
   return <img src={photo.src} alt="Product"/>
 }
 
-function Editor({item,finish}){
+function Editor({item,finish,attributes}){
+  const [size,setSize]=useState(item)
   const [file,setFile]=useState(null)
   const [preview,setPreview]=useState(null)
   const [busy,setBusy]=useState(false)
@@ -44,11 +53,14 @@ function Editor({item,finish}){
     const name=form.get('name').trim()
     if(/^demo(?:\s|$)/i.test(name))return setError('Please enter a product name without the reserved prefix Demo.')
     if(!name)return setError('Add a product name.')
+    if(published && (name===item.product_code||isPlaceholder(name)))return setError('Enter a real product name.')
+    if(published && measurementIssue(size))return setError(measurementIssue(size))
     if(published && (!Number(stock)||(!file&&!item.photo_path)))
       return setError('Add a photo and at least one item in stock before publishing.')
     setBusy(true);setError('')
     try{
-      await saveProduct(item,{name,stock:Number(stock),published,archived,
+      await saveProduct(item,{...measurements(size),name,stock:Number(stock),published,archived,
+        ...(form.has('attributes')?{finder_tags:form.getAll('tag'),purity:form.get('purity')||''}:{}),
         description:form.get('description').trim(),category:form.get('category'),collection:group,
         price:currency?(form.get('price')?Number(form.get('price')):null):item.price??null
       },file)
@@ -56,7 +68,7 @@ function Editor({item,finish}){
       else if(published)finish('Published to the shop.')
       else if(!Number(stock) && (item.published || item.sold_out))finish('Sold out. Hidden from the shop.')
       else finish('Draft saved. Hidden from the shop.')
-    }catch{setError('Save failed. Check your access and connection, then try again.')}
+    }catch(error){setError(error.code==='PGRST116'?'This product changed while you were editing. Nothing was saved. Return to Products and reopen it to check the latest stock.':'Save failed. Check your access and connection, then try again.')}
     finally{setBusy(false)}
   }
   async function manageArchive(remove){
@@ -94,15 +106,32 @@ function Editor({item,finish}){
         <span>{file||item.photo_path?'Replace photo':'Add photo'}<small>JPEG, PNG or WebP · 20 MB max</small></span>
         <input type="file" aria-label="Product photo" accept="image/jpeg,image/png,image/webp" onChange={choose}/>
       </label>
+      {item.product_code&&<small>{item.product_code}</small>}
+      <div className="angleList">{item.angle_paths?.map(path=><Thumbnail key={path} path={path}/>)}</div>
       <label>Product name<input name="name" required maxLength={100} defaultValue={item.name}/></label>
-      <label>Collection<select value={group} onChange={e=>setGroup(e.target.value)}>
+      <label>Collection<select value={group} onChange={e=>{setGroup(e.target.value);setSize({})}}>
         <option value="">Unconfirmed · Shop All only</option>
         {collections.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}
       </select></label>
-      <label>Category<select key={group} required name="category" defaultValue={group===(item.collection||'')?item.category||'':''}>
+      <label>Category<select key={group} required name="category" value={size.category==='Uncategorised'?'':size.category||''} onChange={e=>setSize({category:e.target.value})}>
         <option value="" disabled>Choose a category</option>
         {(groupFor(group)?.categories || unassigned).map(c=><option key={c}>{c}</option>)}
       </select></label>
+      <Measurements value={size} change={patch=>setSize({...size,...patch})}/>
+      {attributes&&<details className="pieceTags">
+        <summary>Finder preferences &amp; purity</summary>
+        <input type="hidden" name="attributes" value="yes"/>
+        <small>Optional. Select only confirmed details. Leave blank when unsure.</small>
+        {tagGroups.map(([label,choices])=><div key={label}><strong>{label}</strong>
+          {choices.map(tag=><label key={tag}><input name="tag" type="checkbox" value={tag}
+            defaultChecked={item.finder_tags?.includes(tag)}/>{tag==='gift'?'Suitable as a gift':tag==='occasion'?'Special occasions':tag}</label>)}
+        </div>)}
+        <label>Confirmed gold purity<select name="purity" key={group} defaultValue={item.collection===group?item.purity:''}>
+          <option value="">Unconfirmed</option>
+          {purities[group]?.map(k=><option key={k}>{k}</option>)}
+        </select></label>
+        {!group&&<small>Choose a collection to specify purity.</small>}
+      </details>}
       <label>Description<textarea rows="3" name="description" maxLength={1500} defaultValue={item.description}/></label>
       <div className="pair">
         <label>Price {currency}<input name="price" type="number" inputMode="decimal" min=".01" max="9999999999.99" step=".01" disabled={!currency} placeholder="On request" defaultValue={item.price??''}/></label>
@@ -121,8 +150,11 @@ function Editor({item,finish}){
 }
 
 function Inventory(){
+  const [bulk,openBulk]=useState(false)
   const [filter,setFilter]=useState('All')
   const [rows,setRows]=useState(null)
+  const [attributes,enable]=useState(false)
+  useEffect(()=>{client.from('products').select('finder_tags,purity').limit(1).then(({error})=>enable(!error))},[])
   const [item,edit]=useState(null)
   const [message,setMessage]=useState('')
   const [revision,reload]=useState(0)
@@ -133,17 +165,20 @@ function Inventory(){
     return ()=>{active=false}
   },[revision])
   function finish(text){
+    openBulk(false)
     if(text)setFilter(text.startsWith('Archived')?'Archived':'All')
     edit(null);setMessage(text)
-    if(text){setRows(null);reload(n=>n+1)}
+    setRows(null);reload(n=>n+1)
     window.scrollTo(0,0)
   }
   const status=p=>p.archived?'Archived':p.published?'Published':p.sold_out?'Sold out':'Draft'
   const matches=(p,f)=>f==='All'?!p.archived:status(p)===f
   const visible=rows?.filter(p=>matches(p,filter))
-  if(item)return <Editor item={item} finish={finish}/>
+  if(bulk)return <React.Suspense fallback={<p role="status">Opening photo review…</p>}><BulkAdd finish={finish}/></React.Suspense>
+  if(item)return <Editor attributes={attributes||!!item.finder_tags} item={item} finish={finish}/>
   return <>
     <div className="row"><h2>Products</h2><button className="button" onClick={()=>edit({})}><Plus size={17}/>Add product</button></div>
+    <button className="galleryLink" onClick={()=>{openBulk(true);window.scrollTo(0,0)}}><Camera size={19}/>Bulk Add from Photos <ChevronRight size={18}/></button>
     {rows&&<div className="stockFilters" role="group" aria-label="Filter inventory">
       {['All','Published','Draft','Sold out','Archived'].map(f=>
         <button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);setMessage('')}}>
@@ -154,7 +189,7 @@ function Inventory(){
     {message.startsWith('Published')&&<a className="inline" href="#shop">View shop →</a>}
     {visible?.length===0&&rows.length>0&&<p>No products in this view.</p>}
     {visible?.map(p=><button key={p.id} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
-      <Thumbnail path={p.photo_path}/><span>{p.name}<small>{status(p)} · {p.stock} in stock</small></span><ChevronRight/>
+      <Thumbnail path={p.photo_path}/><span>{p.name}<small>{p.product_code&&p.product_code+" · "}{status(p)} · {p.stock} in stock</small></span><ChevronRight/>
     </button>)}
   </>
 }
@@ -209,6 +244,9 @@ export default function ProductAdmin({route}){
           <AdminWelcome key={user.id} user={user}/>
           {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
+          {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>
+            {practising?'Exit practice catalogue':'Open practice catalogue'} <ChevronRight size={18}/>
+          </button>}
           <Inventory/>
         </>}
       </>:

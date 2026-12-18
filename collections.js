@@ -2,14 +2,14 @@
 export const collections = [
   {id:'18k', title:'18 Karat Items', categories:[
     'Necklaces','Earrings','Bracelets/Handchains','Simple Set','Full Party Set',
-    'Bangles','Chic Rings',"Men’s Rings",'Anklets'
+    'Bangles','Chic Rings',"Men’s Rings",'Anklets','Pendants','Rings'
   ]},
   {id:'21k-22k', title:'21/22 Karat Items', categories:[
-    'Necklaces','Earrings','Bracelets','Rings','Legchain','Simple Set','Full Party Set'
+    'Necklaces','Earrings','Bracelets','Rings','Legchain','Pendants','Simple Set','Full Party Set'
   ]},
   {id:'24k', title:'24 Karat Gold Bars', categories:['AURIZ Gold Bars','PAMP Gold Bars']}
 ]
-export const unassigned = ['Necklaces','Earrings','Bracelets','Rings']
+export const unassigned = ['Necklaces','Earrings','Bracelets','Rings','Pendants']
 export const groupFor = id => collections.find(group=>group.id===id)
 export const slug = label => label.toLowerCase().replaceAll('’','').replace(/[^a-z0-9]+/g,'-')
 export const shopLink = (category,group) => '#shop/'+(group?group.id+'/':'')+slug(category)

@@ -48,3 +48,10 @@
 .adminWelcome .row{flex-wrap:wrap}
 .adminWelcome button{gap:7px;font-size:14px}
 .adminWelcome label{margin-top:0}
+
+.pieceTags summary{padding:14px 0;cursor:pointer}
+.pieceTags strong{display:block;margin:14px 0 4px}
+.admin .pieceTags input[type=checkbox]{width:19px;height:19px;min-height:0;accent-color:#99691c}
+.admin .pieceTags div label{display:inline-flex;align-items:center;text-transform:capitalize;margin:0 14px 0 0;min-height:44px;font-weight:400}
+
+.slideActions{flex-wrap:wrap}.slideActions .filePick{min-height:44px;display:inline-flex;align-items:center}.slideThumb{flex-shrink:0}.slideRow>div:last-child{min-width:0}
