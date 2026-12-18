@@ -21,7 +21,7 @@ export function SlidePhoto({name,file}){
     <span className="slidePlaceholder">{photo?.error?'Photo unavailable':''}</span>
 }
 
-export default function Hero(){
+export default function Hero({hasProducts}){
   const [slides,setSlides]=useState(client?[]:initialSlides)
   useEffect(()=>{
     if(!client)return
@@ -36,10 +36,11 @@ export default function Hero(){
     window.addEventListener('focus',refresh)
     return ()=>{active=false;window.removeEventListener('focus',refresh)}
   },[])
-  return <Carousel key={slides.join(',')} slides={slides}/>
+  const visible=slides.filter(key=>!originals[key]?.tile)
+  return <Carousel key={visible.join(',')} slides={visible.length?visible:['cover']} hasProducts={hasProducts}/>
 }
 
-function Carousel({slides}){
+function Carousel({slides,hasProducts}){
   const [index,setIndex]=useState(0)
   const [paused,setPaused]=useState(false)
   const start=useRef(null)
@@ -66,7 +67,7 @@ function Carousel({slides}){
     </div>)}
     <div className="heroCopy">
       <h1>Jewellery for<br/><i>everyone.</i></h1>
-      <a className="button" href="#shop">Shop the collection <ArrowRight size={19}/></a>
+      <a className="button" href="#shop">{hasProducts?'Shop the collection':'Explore the collections'} <ArrowRight size={19}/></a>
     </div>
     {slides.length>1 && <div className="slideTools">
       <button aria-label="Previous photo" onClick={()=>step(-1)}><ChevronLeft/></button>

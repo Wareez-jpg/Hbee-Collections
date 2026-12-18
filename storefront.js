@@ -1,0 +1,12 @@
+// Keep practice records available to the owner without presenting them as stock.
+export function isPlaceholder(text){
+  return /(?:^|[^\p{L}])(?:test|testing|demo|dummy|sample|placeholder|lorem ipsum|example|preview)(?=$|[^\p{L}])/iu.test(text||'')
+}
+
+export function shopPieces(rows){
+  return rows.filter(p=>p.published && !p.demo && !p.archived && p.stock>0 &&
+    p.name?.trim() && p.photo_path && !isPlaceholder(p.name))
+    .map(p=>isPlaceholder(p.description)?{...p,description:''}:p)
+}
+
+export const deliveryChoices=rows=>rows.filter(z=>z.active && z.name?.trim() && !isPlaceholder(z.name))

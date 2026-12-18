@@ -1,1 +1,27 @@
-{"name":"hbee-preview","private":true,"type":"module","scripts":{"dev":"node server.js","build":"vite build","test":"node finder.test.js && node tests/policies.mjs","test:admin":"node tests/local.mjs"},"dependencies":{"@supabase/supabase-js":"^2.120.1","lucide-react":"^1.94.0","react":"^19.3.1","react-dom":"^19.3.1","vite":"^8.4.4"},"devDependencies":{"@electric-sql/pglite":"^0.6.3"}}
+{
+  "name": "hbee-preview",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node tests/local.mjs --orders --sample",
+    "build": "vite build",
+    "test": "node finder.test.js && node tests/storefront.mjs && node tests/adminName.mjs && node tests/policies.mjs && node tests/orders.mjs && node tests/email.mjs && node tests/tracking.mjs && node tests/restart.mjs",
+    "email:check": "node server/testEmail.mjs --check",
+    "email:test": "node server/testEmail.mjs",
+    "stage3:email": "node tests/local.mjs --orders --owner-email",
+    "tracking": "npm run dev",
+    "stage3": "npm run dev",
+    "test:admin": "node tests/local.mjs",
+    "dev:supabase": "node server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
+    "lucide-react": "^1.94.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.4"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
+  }
+}

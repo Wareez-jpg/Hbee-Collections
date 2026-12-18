@@ -7,7 +7,7 @@ import './finder.css'
 const icons={gift:Gift,everyday:Sun,occasion:PartyPopper,contact:MessageCircle}
 
 function Enquiry({topic,product,back}){
-  const subject=product?' about '+product.name+(product.demo?' (demo)':''):''
+  const subject=product?' about '+product.name:''
   const messages={
     order:'Could you help me with my order',
     custom:'Could we discuss a custom piece',

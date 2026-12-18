@@ -1,10 +1,14 @@
+# Stage 3 local development
+
+Run `npm run dev` for the shop and admin at http://127.0.0.1:5186/#admin. See [Stage 3](STAGE3.md) for the local login, tracking and email previews. Local test data persists in ../Hbee-local-data outside Git. Use fictional orders only. The legacy command below can connect to hosted Supabase.
+
 # Stage 2 development
 
 See [Product admin setup and tests](STAGE2.md) for the hbee-dev migrations, test account and local commands. The guide below covers the original preview when Supabase is disconnected.
 
 # Hbee Collections local preview
 
-Use Node 24. Run `npm ci` on a new computer, then `npm run dev` in this folder. Open http://127.0.0.1:5186/ or http://127.0.0.1:5186/phone.html for a 390 × 844 frame. Stop with Ctrl+C. The frame tests width only. Check Safari and the Instagram browser on a real phone before launch.
+Use Node 24. Run `npm ci` on a new computer, then `npm run dev:supabase` in this folder. Open http://127.0.0.1:5186/ or http://127.0.0.1:5186/phone.html for a 390 × 844 frame. Stop with Ctrl+C. The frame tests width only. Check Safari and the Instagram browser on a real phone before launch.
 
 ## Editing the preview
 
@@ -35,7 +39,7 @@ The public @hbeecollections grid showed portrait close-ups on hands, necks and c
 
 ## Verification and next stage
 
-Run `npm run build` to check the React bundle. Use `npm run dev` for checkout because the static bundle alone has no order server. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
+Run `npm run build` to check the React bundle. Use `npm run dev:supabase` for checkout because the static bundle alone has no order server. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
 
 Stage 2 needs owner sign-in, a private database, photo management, prices, variants, inventory, sold-out visibility, order history and independent payment and fulfilment states. Confirm selling country, currency, delivery areas and fees before choosing a hosted provider. Agree the provider before connecting its sandbox. Recalculate totals and validate stock on the server. Verify signed payment events and match order, currency and amount. Save the event ID and perform the paid transition and stock deduction once in a single database transaction. Test duplicate events, concurrent buyers and failed payments. Keep credentials outside source control and customer data outside the project. Public deployment and live payments require explicit approval.
 

@@ -52,7 +52,7 @@ VITE_STORE_CURRENCY=NGN
 
 Every VITE_ value is public in the browser. Never use a secret key, service-role key, database password, admin password or access token there. No server key is needed. The store defaults to Nigerian naira (NGN). Enter amounts in naira without commas or the ₦ symbol. A blank price displays “Price on request”. Prices are in major units. Changing the setting does not convert prices.
 
-Run `npm.cmd run dev` and open http://127.0.0.1:5186/#admin. Stop an older local preview using that port first. Restart after environment changes. Without Supabase the slideshow uses the bundled photos and the catalogue is empty. In connected mode the shop queries published products only.
+Run `npm.cmd run dev:supabase` and open http://127.0.0.1:5186/#admin. Stop an older local preview using that port first. Restart after environment changes. Without Supabase the slideshow uses the bundled photos and the catalogue is empty. In connected mode the shop queries published products only.
 
 ## Verify hbee-dev
 

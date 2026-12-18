@@ -1,0 +1,37 @@
+.orders,.guest,.orderDetail,.item>div{overflow-wrap:anywhere;min-width:0}
+.orderTabs,.orderStats,.orderRow,.lineItem,.totals>div,.admin .toggleArea{display:flex;align-items:center;gap:12px}
+.orderTabs{margin:16px 0 22px;border-bottom:1px solid var(--line)}
+.orderTabs button{display:flex;align-items:center;gap:7px;padding:12px 3px;border-bottom:3px solid transparent;min-height:48px}
+.orderTabs svg{width:18px}
+.orderTabs [aria-pressed=true]{border-color:var(--gold);font-weight:600}
+.orderStats{align-items:stretch;margin:20px 0}
+.orderStats div,.checkoutNotice{background:var(--champagne);border-radius:12px;padding:16px;font-size:14px;line-height:1.5}
+.orderStats div{flex:1;min-width:0}
+.orderStats strong{display:block;font-size:17px;margin-top:5px;font-variant-numeric:tabular-nums}
+.orders summary,.orderBack{cursor:pointer;padding:14px 0}
+.orders details{margin-bottom:18px;border-block:1px solid var(--line)}
+.orders h3,.guest h3{font-size:23px;margin:22px 0 10px}
+.orderRow,.lineItem,.totals>div{justify-content:space-between;padding:14px 0}
+.orderRow,.lineItem,.zoneForm{border-bottom:1px solid var(--line);width:100%}
+.orderRow span:first-child{flex:1}
+.orderRow span:nth-child(2){text-align:right}
+.totals{margin:16px 0}
+.totals>div{padding:7px 0}
+.totals>div:last-child{border-top:1px solid var(--line);margin-top:6px;padding:14px 0;font-size:18px}
+.zoneForm{padding:6px 0 24px}
+.admin .toggleArea input{width:20px;height:20px;min-height:20px;accent-color:#9c721b}
+.admin.guest .button,.orderDetail .button{width:100%;justify-content:center}
+.linePrice{display:block;margin-top:6px}
+@media(max-width:899px){
+  header.bagHeader{display:grid;grid-template-columns:1fr auto 1fr}
+  header.bagHeader .brand{width:auto}
+  header.bagHeader .brand img{width:min(38vw,172px)}
+  header.bagHeader .brand span{position:absolute;bottom:12px;text-align:center}
+  header.bagHeader .brand{padding-bottom:22px}
+  header.bagHeader .tools{justify-self:end;margin-right:0}
+  header.bagHeader .mobile{margin-left:0}
+  header.bagHeader .tools b{right:3px}
+  header.bagHeader .tools .themeSwitch{position:absolute;right:3%;top:0}
+  header.bagHeader .tools .icon{margin-top:18px}
+  .item .step{flex-wrap:wrap;gap:0}
+}

@@ -1,0 +1,259 @@
+import {deliveryChoices} from './storefront'
+import {whatsapp,instagram} from './shopSettings'
+import React,{useState,useEffect} from 'react'
+import {ChevronRight,Package,Truck,ArrowLeft} from 'lucide-react'
+import {client,checked} from './productStore'
+import {priceLabel} from './finder'
+import './orders.css'
+
+// Only the isolated test server supplies this boolean. Never point test sales at Supabase.
+export const testOrders=import.meta.env.DEV && import.meta.env.VITE_ORDER_TEST===true &&
+  ['http://127.0.0.1:5187','http://127.0.0.1:5233'].includes(import.meta.env.VITE_SUPABASE_URL)
+const mailEnabled=testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
+// Optional owner-only view for a development database after its migration.
+export const orderAdmin=testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
+export const money=value=>priceLabel({price:Number(value)},'NGN')
+const date=value=>new Date(value).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})
+const next={Received:'Processing',Processing:'Shipped',Shipped:'Delivered'}
+const labels={Processing:'Start processing',Shipped:'Mark shipped',Delivered:'Mark delivered'}
+
+export function Checkout({items,subtotal,finish}){
+  const [zones,setZones]=useState(null)
+  const [area,select]=useState('')
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const zone=zones?.find(z=>z.id===area)
+  useEffect(()=>{
+    client.from('delivery_areas').select('*').order('name').then(result=>{
+      if(result.error)fail('Could not load delivery options. Refresh to try again.')
+      else{
+        const active=deliveryChoices(result.data)
+        setZones(active)
+
+      }
+    })
+  },[])
+  async function submit(event){
+    event.preventDefault()
+    if(!zone||busy)return
+    const buyer=Object.fromEntries(new FormData(event.currentTarget))
+    const token=sessionStorage.attempt || crypto.randomUUID()
+    sessionStorage.attempt=token
+    wait(true)
+    fail('')
+    try{
+      const receipt=checked(await client.rpc('place_test_order',{
+        token,cart:items,buyer,area_id:zone.id,quoted_fee:Number(zone.fee)
+      }))
+      finish(receipt)
+    }catch(error){
+      if(error.code==='checkout_limit')return fail('Too many attempts. Wait one minute before trying again.')
+      fail('Unable to confirm. Check your contact details, stock and delivery fee. Refresh if the price changed.')
+    }finally{wait(false)}
+  }
+  if(!zones)return error?<p role="alert">{error}</p>:null
+  if(!zones.length)return <>
+    <div className="row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
+    <p>Please contact Hbee to confirm delivery options for your area.</p>
+    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact Hbee</a>
+  </>
+  return <form className="admin guest" onSubmit={submit} autoComplete="off">
+    <fieldset disabled={busy}>
+      <h3>Contact details</h3>
+      <label>Full name<input name="name" required maxLength={100}/></label>
+      <label>Email<input name="email" required type="email" maxLength={254}/></label>
+      <label>Phone<input name="phone" required type="tel" minLength={7} maxLength={25}/></label>
+      <h3>Delivery</h3>
+      <label>Delivery area<select value={area} onChange={e=>select(e.target.value)} required>
+        <option value="">Choose an area</option>
+        {zones.map(z=><option key={z.id} value={z.id}>{z.name} · {money(z.fee)}</option>)}
+      </select></label>
+      <label>Delivery address<textarea name="address" required minLength={5} maxLength={400} rows={3}/></label>
+      <Totals subtotal={subtotal} fee={zone?.fee}/>
+      {error&&<p role="alert">{error}</p>}
+      <button disabled={!zone} className="button">{busy?'Confirming…':'Save order'}</button>
+    </fieldset>
+  </form>
+}
+
+function Totals({subtotal,fee}){
+  return <div className="totals">
+    <div>Subtotal <span>{money(subtotal)}</span></div>
+    <div>Delivery <span>{fee==null?'Select an area':money(fee)}</span></div>
+    {fee!=null&&<div><strong>Total</strong><strong>{money(Number(subtotal)+Number(fee))}</strong></div>}
+  </div>
+}
+
+function AreaForm({zone={},reload}){
+  const [busy,wait]=useState(false)
+  const [message,show]=useState('')
+  async function submit(event){
+    event.preventDefault()
+    const form=new FormData(event.currentTarget)
+    const values={name:form.get('area').trim(),fee:Number(form.get('fee'))}
+    wait(true)
+    try{
+      const table=client.from('delivery_areas')
+      checked(await (zone.id?table.update({...values,active:form.has('active')}).eq('id',zone.id):table.insert(values)))
+      reload('Delivery settings saved.')
+    }catch{show('Could not save. Check for duplicate names.')}
+    finally{wait(false)}
+  }
+  return <form className="zoneForm" onSubmit={submit}>
+    <h3>{zone.id?zone.name:'Add an area'}</h3>
+    <div className="pair">
+      <label>Area name<input required name="area" defaultValue={zone.name} maxLength={80}/></label>
+      <label>Fee (₦)<input required name="fee" type="number" min="0" max="9999999999.99" step=".01" inputMode="decimal" defaultValue={zone.fee}/></label>
+    </div>
+    {zone.id&&<label className="toggleArea"><input type="checkbox" name="active" defaultChecked={zone.active}/>Available at checkout</label>}
+    <button disabled={busy} className="button secondary">{zone.id?'Save changes':'Add area'}</button>
+    {message&&<p role="alert">{message}</p>}
+  </form>
+}
+
+function EmailPreview({order}){
+  const [messages,setMessages]=useState([])
+  const [event,choose]=useState(order.fulfilment==='Processing'?'Received':order.fulfilment)
+  const [failed,fail]=useState(false)
+  const selected=messages.find(m=>m.event===event)
+  async function preview(){
+    try{
+      const result=checked(await client.rpc('preview_updates',{order_key:order.id}))
+      setMessages(result)
+    }catch{fail(true)}
+  }
+  return <details onToggle={e=>{if(e.currentTarget.open&&!messages.length)preview()}}>
+    <summary>Preview customer emails</summary>
+    <small>Sample scenarios only. These messages have no recipient and won’t be sent.</small>
+    {failed?<p role="alert">Preview unavailable. Check that your local server is up to date.</p>:
+      !selected?<p>Loading…</p>:<>
+        <label>Example email<select value={event} onChange={e=>choose(e.target.value)}>
+          {messages.map(m=><option key={m.event} value={m.event}>{m.event==='Received'?'Payment confirmed':m.event}</option>)}
+        </select></label>
+        <iframe title="Customer email preview" style={{width:'100%',height:580,border:0}}
+          sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" srcDoc={selected.html}/>
+      </>}
+  </details>
+}
+
+function Detail({order:o,back,reload}){
+  const [link,setLink]=useState('')
+  useEffect(()=>{
+    let active=true
+    client.rpc('owner_tracking_link',{order_key:o.id}).then(({data})=>{
+      if(active&&/^[a-f0-9]{64}$/.test(data))setLink('#track/'+data)
+    })
+    return ()=>{active=false}
+  },[o.id])
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const [tracking,setTracking]=useState('')
+  const destination=next[o.fulfilment]
+  async function advance(status){
+    if(status==='Cancelled'&&!window.confirm('Cancel '+o.reference+' and return its stock? Sold-out pieces will stay hidden until republished.'))return
+    wait(true)
+    try{
+      checked(await client.rpc('advance_order',{order_key:o.id,expected:o.fulfilment,destination:status,tracking_code:tracking}))
+      reload(o.reference+' · '+status)
+    }catch{fail('Update failed. Return to the list and refresh before retrying.')}
+    finally{wait(false)}
+  }
+  return <div className="orderDetail">
+    <button className="inline orderBack" onClick={back}><ArrowLeft size={16}/> All orders</button>
+    <h2>{o.reference}</h2>
+    <small>{date(o.created_at)}</small>
+    <div className="orderStats"><div>Payment<strong>Test · no charge</strong></div><div>Delivery<strong>{o.fulfilment}</strong></div></div>
+    <h3>Items</h3>
+    {o.order_items.map(i=><div className="lineItem" key={i.product_id}>
+      <span>{i.name}<small>{i.quantity} × {money(i.unit_price)}</small></span>
+      <strong>{money(i.quantity*i.unit_price)}</strong>
+    </div>)}
+    <Totals subtotal={o.subtotal} fee={o.delivery_fee}/>
+    <h3>Deliver to</h3>
+    <p>{o.customer}<br/>{o.phone}<br/>{o.email}</p>
+    <p>{o.address}<br/>{o.area}</p>
+    <h3>Order history</h3>
+    {[...o.order_events].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(e=>
+      <div key={e.status} className="lineItem"><span>{e.status}</span><small>{date(e.created_at)}</small></div>)}
+    {o.tracking&&<p>Tracking reference · {o.tracking}</p>}
+    {link&&<a className="button secondary" href={link} target="_blank" rel="noreferrer">View customer tracking</a>}
+    <h3>Owner email</h3>
+    <p>{!mailEnabled?'Preview only · Sending disabled':({
+      pending:'Queued · Refresh to check progress',
+      sending:'Sending · Refresh to check progress',
+      accepted:'Accepted by Resend · Check your inbox',
+      failed:'Email failed · '+(o.owner_alerts?.failure||'Check Resend logs'),
+      skipped:'Skipped · Order cancelled'
+    })[o.owner_alerts?.state]||'No email scheduled'}</p>
+    <h3>Customer confirmation</h3>
+    <p>Not sent. An order confirmation requires verified payment.</p>
+    {testOrders&&link&&<EmailPreview order={o}/>}
+    {error&&<p role="alert">{error}</p>}
+    {destination==='Shipped'&&<label>Tracking reference (optional)<input value={tracking} maxLength={100} onChange={e=>setTracking(e.target.value)}/></label>}
+    {destination&&<button className="button" disabled={busy} onClick={()=>advance(destination)}>{labels[destination]}</button>}
+    {['Received','Processing'].includes(o.fulfilment)&&<button className="danger" disabled={busy} onClick={()=>advance('Cancelled')}>Cancel order</button>}
+  </div>
+}
+
+export default function Orders({back,reference}){
+  const [tab,setTab]=useState('Orders')
+  const [data,setData]=useState(null)
+  const [revision,refresh]=useState(0)
+  const [filter,filterBy]=useState('All')
+  const [query,search]=useState('')
+  const [message,show]=useState('')
+  function reload(text=''){show(text);setData(null);refresh(n=>n+1)}
+  useEffect(()=>{
+    let active=true
+    Promise.all([
+      client.from('orders').select('*,order_items(*),order_events(*)').order('created_at',{ascending:false}).then(checked),
+      client.from('delivery_areas').select('*').order('name').then(checked),
+      client.from('products').select('id,name,published,stock').eq('published',true).then(checked)
+    ]).then(([orders,zones,products])=>{
+      if(active)setData({orders,zones,low:products.filter(p=>p.stock<=2)})
+    }).catch(()=>{if(active)show('Unable to load orders. Check database setup and refresh.')})
+    return ()=>{active=false}
+  },[revision])
+  const {orders=[],zones=[],low=[]}=data||{}
+  const current=orders.find(o=>o.reference===reference)
+  function list(){location.hash='admin/orders';show('')}
+  const matches=orders.filter(o=>(filter==='All'||o.fulfilment===filter)&&
+    [o.customer,o.reference,o.email,o.phone].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  return <div className="orders">
+    <div className="row"><button className="inline" onClick={back}><ArrowLeft size={16}/> Products</button>
+      <button onClick={()=>reload()}>Refresh</button></div>
+    <small>{mailEnabled?'Test orders · Owner emails enabled':'Test orders · No charges or emails'}</small>
+    {message&&<p role="status">{message}</p>}
+    {!data?!message&&<p>Loading…</p>:current?
+      <Detail key={current.id+current.fulfilment} order={current} reload={reload} back={list}/>:reference?<section>
+        <h2>Order unavailable</h2>
+        <p>This order could not be found. Check the reference and try again.</p>
+        <button className="button" onClick={list}>All orders</button>
+      </section>:<>
+      <div className="orderTabs">{['Orders','Delivery settings'].map(t=>
+        <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);show('')}}>{t==='Orders'?<Package/>:<Truck/>}{t}</button>)}</div>
+      {tab==='Delivery settings'?<>
+        <h2>Delivery settings</h2>
+        <p>Fees apply to new checkouts only. Uncheck an area to hide it.</p>
+        {zones.map(z=><AreaForm key={z.id} zone={z} reload={reload}/>)}
+        <AreaForm reload={reload}/>
+      </>:<>
+        <h2>Orders</h2>
+        <div className="orderStats">
+          <div>New orders<strong>{orders.filter(o=>o.fulfilment==='Received').length}</strong></div>
+          <div>Test value · active<strong>{money(orders.filter(o=>!['Cancelled','Delivered'].includes(o.fulfilment)).reduce((v,o)=>v+Number(o.total),0))}</strong></div>
+        </div>
+        <details><summary>Low stock · {low.length} with two or fewer left</summary>
+          {low.map(p=><p key={p.id}>{p.name} · {p.stock} left</p>)}</details>
+        <label>Find an order<input type="search" placeholder="Reference or customer" value={query} onChange={e=>search(e.target.value)}/></label>
+        <div className="stockFilters">{['All','Received','Processing','Shipped','Delivered','Cancelled'].map(f=>
+          <button key={f} aria-pressed={filter===f} onClick={()=>filterBy(f)}>{f}</button>)}</div>
+        {!matches.length&&<p>{orders.length?'No matching orders.':'No orders yet. Complete a test checkout to see it here.'}</p>}
+        {matches.map(o=><button key={o.id} className="orderRow" onClick={()=>{location.hash='admin/orders/'+o.reference}}>
+          <span><strong>{o.reference}</strong><small>{o.customer}</small><small>{date(o.created_at)}</small></span>
+          <span>{money(o.total)}<small>{o.fulfilment}</small></span><ChevronRight size={16}/>
+        </button>)}
+      </>}
+    </>}
+  </div>
+}

@@ -1,3 +1,5 @@
+import AdminWelcome from './AdminWelcome'
+import Orders,{orderAdmin} from './Orders'
 import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
@@ -70,8 +72,8 @@ function Editor({item,finish}){
           .eq('id',item.id).eq('archived',true).select('id').single())
         finish('Restored to drafts. Review stock before publishing.')
       }
-    }catch{
-      setError('Could not change this item. Refresh and check your access.')
+    }catch(error){
+      setError(['23001','23503'].includes(error.code)?'This piece has order history. Keep it archived.':'Could not change this item. Refresh and check your access.')
     }finally{setBusy(false)}
   }
   if(item.archived)return <section>
@@ -157,8 +159,11 @@ function Inventory(){
   </>
 }
 
-export default function ProductAdmin(){
+export default function ProductAdmin({route}){
+  const orders=orderAdmin && (route==='admin/orders' || route.startsWith('admin/orders/'))
+  const reference=route==='admin/orders'?'':route.slice('admin/orders/'.length)
   const [gallery,setGallery]=useState(false)
+  const [user,setUser]=useState(null)
   const [status,setStatus]=useState('checking')
   const [error,setError]=useState('')
   useEffect(()=>{
@@ -166,12 +171,16 @@ export default function ProductAdmin(){
     let version=0
     const {data}=client.auth.onAuthStateChange((event,session)=>{
       const current=++version
-      if(!session)return setStatus('login')
+      if(!session){setUser(null);setGallery(false);setStatus('login');return}
       // Query after the auth callback releases its session lock.
       setTimeout(async()=>{
         try{
           const allowed=checked(await client.from('product_admins').select('user_id').eq('user_id',session.user.id))
-          if(current===version)setStatus(allowed.length?'approved':'denied')
+          if(current===version){
+            const approved=allowed.some(row=>row.user_id===session.user.id)
+            setUser(approved?session.user:null)
+            setStatus(approved?'approved':'denied')
+          }
         }catch{if(current===version)setStatus('denied')}
       },0)
     })
@@ -196,7 +205,9 @@ export default function ProductAdmin(){
       status==='checking'?<p>Checking access…</p>:
       status==='denied'?<p>Admin approval required. Check your account or database setup.</p>:
       status==='approved'?<>
-        {gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+        {orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+          <AdminWelcome key={user.id} user={user}/>
+          {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
           <Inventory/>
         </>}

@@ -1,3 +1,4 @@
+import {shopPieces} from './storefront'
 import {createClient} from '@supabase/supabase-js'
 import {useEffect,useState} from 'react'
 
@@ -6,7 +7,8 @@ const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const configured=Boolean(url || key)
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || /^http:\/\/127\.0\.0\.1:\d+$/.test(url)
 export const client=valid && key?.startsWith('sb_publishable_') ?
-  createClient(url,key,{auth:{detectSessionInUrl:false,storage:window.sessionStorage}}) : null
+  createClient(url,key,{auth:{detectSessionInUrl:false,storage:window.sessionStorage,
+    ...(import.meta.env.DEV && import.meta.env.VITE_LOCAL_SESSION ? {storageKey:import.meta.env.VITE_LOCAL_SESSION} : {})}}) : null
 
 export function checked({data,error}){
   if(error) throw error
@@ -17,6 +19,7 @@ export async function catalogueRows(admin=false){
   let query=client.from('products').select('*').order('created_at',{ascending:false})
   if(!admin) query=query.eq('published',true)
   const rows=checked(await query)
+  if(!admin)return shopPieces(rows)
   return rows.filter(row=>row.demo===false && !/^demo(?:\s|$)/i.test(row.name))
 }
 
@@ -24,7 +27,7 @@ export function useCatalogue(fallback,route){
   const [state,set]=useState({products:configured?[]:fallback,loading:configured})
   useEffect(()=>{
     if(!configured) return
-    if(route==='admin'){set({products:[],loading:true});return}
+    if(route.startsWith('track/')||route==='admin'||route.startsWith('admin/')){set({products:[],loading:true});return}
     let active=true
     function refresh(){
       if(!client){set({products:[],error:true});return}

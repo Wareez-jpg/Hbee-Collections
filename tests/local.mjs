@@ -1,15 +1,41 @@
-// Disposable local test only. Implements the subset used by this admin.
-// No real accounts, no network dependency and no persistent database.
+import {checkoutLimit,saveTestOrder} from '../server/localCheckout.mjs'
+import {cleanName} from '../adminName.js'
+import {previewUpdates} from '../server/customerUpdates.mjs'
+// Local development only. Implements the subset used by this admin.
+// Email delivery is an explicit opt-in. The default fixture stays offline.
+import {loadMailSettings,processAlert} from '../server/ownerEmail.mjs'
 import {createServer} from 'node:http'
 import {randomUUID} from 'node:crypto'
 import {createServer as vite} from 'vite'
-import {asUser,admin} from './fixture.mjs'
-const blobs=new Map()
+import {fileURLToPath} from 'node:url'
+import {once} from 'node:events'
+import {openDatabase,admin} from './localDatabase.mjs'
+import {seedLocal} from './seedLocal.mjs'
 const sessions=new Set()
-const origin='http://127.0.0.1:5202'
-const api='http://127.0.0.1:5203'
-const user={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{}}
-createServer(async(req,res)=>{
+const retryAfter=checkoutLimit()
+const orders=process.argv.includes('--orders')
+const mail=orders&&process.argv.includes('--owner-email')?loadMailSettings():null
+const sample=orders && process.argv.includes('--sample')
+const port=mail?5232:orders?5186:5202
+const origin='http://127.0.0.1:'+port
+const api='http://127.0.0.1:'+(port+1)
+// Bind first so a second dev server cannot open the same PostgreSQL files.
+const server=createServer()
+let ready=false
+server.on('request',(req,res)=>{
+  if(!ready || req.headers.host!==new URL(api).host)return res.writeHead(503).end()
+  handle(req,res)
+})
+server.listen(port+1,'127.0.0.1')
+await once(server,'listening')
+const directory=orders && !mail && !process.argv.includes('--ephemeral') ? fileURLToPath(new URL('../../Hbee-local-data',import.meta.url)) : undefined
+const store=await openDatabase(directory)
+const {db,asUser}=store
+if(orders)await seedLocal(store,sample)
+await store.once('welcome name',tx=>tx.exec("alter table auth.users add column greeting text default 'Wareez'"))
+const [{greeting}]=(await db.query('select greeting from auth.users where id=$1',[admin])).rows
+const user={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{hbee_name:greeting}}
+async function handle(req,res){
   const url=new URL(req.url,api)
   const path=url.pathname
   const method=req.method
@@ -17,13 +43,29 @@ createServer(async(req,res)=>{
   const uid=sessions.has(token)?admin:null
   const query=(sql,args)=>asUser(uid,sql,args)
   res.setHeader('access-control-allow-origin',origin)
-  res.setHeader('access-control-allow-methods','GET,POST,PATCH,DELETE,OPTIONS')
+  res.setHeader('access-control-allow-methods','GET,POST,PUT,PATCH,DELETE,OPTIONS')
   res.setHeader('access-control-allow-headers','*')
   res.setHeader('content-type','application/json')
   const send=data=>res.end(JSON.stringify(data))
   if(method==='OPTIONS')return res.end()
+  if(req.headers.origin && req.headers.origin!==origin){res.statusCode=403;return send({})}
+  res.setHeader('Cache-Control','no-store')
+  const checkout=orders && path==='/rest/v1/rpc/place_test_order' && method==='POST'
+  if(checkout){
+    const delay=retryAfter()
+    if(delay){
+      res.setHeader('Retry-After',delay)
+      res.statusCode=429
+      return send({code:'checkout_limit',message:'Too many checkout attempts.'})
+    }
+  }
   const chunks=[]
-  for await(const part of req)chunks.push(part)
+  let size=0
+  for await(const part of req){
+    size+=part.length
+    if(size>(path.startsWith('/storage/')?6_000_000:32000)){res.statusCode=413;return send({})}
+    chunks.push(part)
+  }
   const body=Buffer.concat(chunks)
   try{
     if(path==='/auth/v1/token'){
@@ -34,8 +76,61 @@ createServer(async(req,res)=>{
       return send({access_token,refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user})
     }
     if(path==='/auth/v1/logout'){sessions.delete(token);return send({})}
-    if(path==='/auth/v1/user' && uid)return send(user)
+    if(path==='/auth/v1/user' && uid){
+      if(method==='PUT'){
+        const name=cleanName(JSON.parse(body).data?.hbee_name)
+        if(!name)throw Error()
+        await db.query('update auth.users set greeting=$1 where id=$2',[name,uid])
+        user.user_metadata.hbee_name=name
+      }
+      return send(user)
+    }
     if(path==='/rest/v1/product_admins')return send(await query('select user_id from product_admins'))
+    if(orders && path==='/rest/v1/rpc/preview_updates' && method==='POST'){
+      if(uid!==admin)throw Error()
+      const {order_key}=JSON.parse(body)
+      const [order]=await query('select * from orders where id=$1',[order_key])
+      const [{link}]=await query('select owner_tracking_link($1) as link',[order_key])
+      order.order_items=await query('select * from order_items where order_id=$1',[order_key])
+      return send(previewUpdates(order,link,origin))
+    }
+    if(orders && path==='/rest/v1/rpc/track_order' && method==='POST'){
+      const {link_token}=JSON.parse(body)
+      return send((await query('select track_order($1) as data',[link_token]))[0].data)
+    }
+    if(orders && path==='/rest/v1/rpc/owner_tracking_link' && method==='POST'){
+      const {order_key}=JSON.parse(body)
+      return send((await query('select owner_tracking_link($1) as link',[order_key]))[0].link)
+    }
+    if(checkout){
+      if((sample&&mail)||req.headers.origin!==origin)throw Error()
+      return send(await saveTestOrder(db,JSON.parse(body)))
+    }
+    if(orders && path==='/rest/v1/orders' && method==='GET'){
+      const rows=await query('select * from orders order by created_at desc')
+      for(const row of rows){
+        row.owner_alerts=(await query('select state,failure from owner_alerts where order_id=$1',[row.id]))[0]
+        row.order_items=await query('select * from order_items where order_id=$1',[row.id])
+        row.order_events=await query('select * from order_events where order_id=$1 order by created_at',[row.id])
+      }
+      return send(rows)
+    }
+    if(orders && path==='/rest/v1/rpc/advance_order' && method==='POST'){
+      const {order_key,expected,destination,tracking_code}=JSON.parse(body)
+      await query('select advance_order($1,$2,$3,$4)',[order_key,expected,destination,tracking_code])
+      return send(null)
+    }
+    if(orders && path==='/rest/v1/delivery_areas'){
+      if(method==='GET')return send(await query('select * from delivery_areas order by name'))
+      const {name,fee,active}=JSON.parse(body)
+      if(method==='POST')await query('insert into delivery_areas(name,fee) values ($1,$2)',[name,fee])
+      else if(method==='PATCH'){
+        const rows=await query('update delivery_areas set name=$1,fee=$2,active=$3 where id=$4 returning id',
+          [name,fee,active,url.searchParams.get('id').slice(3)])
+        if(!rows.length)throw Error()
+      }else throw Error()
+      return send(null)
+    }
     if(path==='/rest/v1/homepage'){
       if(method==='GET')return send((await query('select * from homepage'))[0])
       if(method!=='PATCH')throw Error()
@@ -48,7 +143,7 @@ createServer(async(req,res)=>{
     if(path==='/rest/v1/products'){
       if(method==='GET'){
         const rows=await query('select * from products order by created_at desc')
-        return send(rows.filter(p=>!url.searchParams.has('published')||p.published))
+        return send(rows.filter(p=>!url.searchParams.has('published')||p.published).map(p=>({...p,price:p.price===null?null:Number(p.price)})))
       }
       const id=url.searchParams.get('id')?.slice(3)
       if(method==='DELETE'){
@@ -76,30 +171,63 @@ createServer(async(req,res)=>{
       if(method==='POST'){
         const form=await new Request(url,{method,headers:req.headers,body}).formData()
         const file=[...form.values()].find(v=>typeof v!=='string')
-        await query("insert into storage.objects values ($1,$2)",[bucket,key])
-        blobs.set(bucket+key,Buffer.from(await file.arrayBuffer()))
-        return send({Key:'product-photos/'+key})
+        await query('insert into storage.objects(bucket_id,name,photo) values ($1,$2,$3)',[bucket,key,Buffer.from(await file.arrayBuffer())])
+        return send({Key:bucket+'/'+key})
       }
       if(method==='DELETE'){
         const removed=[]
         for(const name of JSON.parse(body).prefixes){
           if((await query('delete from storage.objects where name=$1 and bucket_id=$2 returning name',[name,bucket])).length){
-            blobs.delete(bucket+name);removed.push({name})
+            removed.push({name})
           }
         }
         return send(removed)
       }
-      if(method==='GET' && (await query('select name from storage.objects where name=$1 and bucket_id=$2',[key,bucket])).length){
-        res.setHeader('content-type','image/jpeg')
-        return res.end(blobs.get(bucket+key))
+      if(method==='GET'){
+        const [row]=await query('select photo from storage.objects where name=$1 and bucket_id=$2',[key,bucket])
+        if(!row?.photo)throw Error()
+        res.setHeader('content-type',row.photo[0]===137?'image/png':'image/jpeg')
+        return res.end(row.photo)
       }
     }
     throw Error()
   }catch(e){console.log(method,path,e.code||'denied');res.statusCode=403;send({message:'denied'})}
-}).listen(5203,'127.0.0.1')
+}
 const app=await vite({envDir:false,define:{
+  'import.meta.env.VITE_LOCAL_SESSION':JSON.stringify('local-'+randomUUID()),
+  'import.meta.env.VITE_OWNER_MAIL_ENABLED':JSON.stringify(Boolean(mail)),
+  'import.meta.env.VITE_ORDER_TEST':JSON.stringify(orders),
   'import.meta.env.VITE_SUPABASE_URL':JSON.stringify(api),
   'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY':JSON.stringify('sb_publishable_local_test')
-},server:{host:'127.0.0.1',port:5202,strictPort:true}})
+},server:{host:'127.0.0.1',port,strictPort:true}})
+ready=true
 await app.listen()
-console.log(origin+'/#admin')
+async function shutdown(){
+  if(!ready)return
+  ready=false
+  await app.close()
+  await db.close()
+  server.close()
+}
+process.once('SIGINT',shutdown)
+process.once('SIGTERM',shutdown)
+console.log('Shop   '+origin+'/')
+console.log('Admin  '+origin+'/#admin')
+if(directory) console.log('Local test data only. Saved in ../Hbee-local-data. No mail or payments. See STAGE3.md for sign-in.')
+
+if(sample){
+  const [order]=(await db.query('select reference from orders order by created_at desc limit 1')).rows
+  if(order)console.log('Latest order '+origin+'/#admin/orders/'+order.reference)
+}
+if(mail){
+  console.log('Owner test emails enabled. Use fictional orders only.')
+  async function drain(){
+    try{
+      const result=await processAlert(db,mail)
+      if(result)console.log('Owner email status: '+result)
+    }
+    catch{console.error('Owner email worker paused. Will retry.')}
+    finally{setTimeout(drain,2500)}
+  }
+  drain()
+}

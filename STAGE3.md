@@ -1,0 +1,73 @@
+# Stage 3 on your PC
+
+Start in C:\Development\HBEE\Hbee-Collections on branch stage3/orders.
+
+```powershell
+npm.cmd run dev
+```
+
+Use [the shop](http://127.0.0.1:5186/#shop), [the 390px preview](http://127.0.0.1:5186/phone.html) and [the owner dashboard](http://127.0.0.1:5186/#admin).
+The local test login is owner@example.test with the disposable fixture password `disposable-test`. It has no access to Hbee-dev. No keys or .env changes are needed. The shop, admin, guest checkout, tracking and email previews share one local database. The older stage3 and tracking commands are aliases for dev. Use only fictional details. The sample order reserves two of the four necklaces.
+
+## Personal welcome
+
+Sign in and select Edit name or Add your name on the main dashboard. Save the name you want to see. The PC test account starts as Wareez. Each Supabase account can save its own greeting in its profile when running the connected version. Changing the greeting never grants or removes access.
+
+## Try a complete order
+
+Practice records stay in the dashboard. The shop hides names marked as demo, sample or test. With no published stock, Shop All shows Hbee’s collection guide. The default test delivery area is also hidden.
+
+1. Use a published piece with a photo, confirmed price and available stock. Select Add to bag, then Checkout.
+2. Use fictional contact details for a local check. Only active delivery areas with non-placeholder names appear. If there are none, the shop offers delivery enquiries and keeps order submission unavailable.
+3. Choose Save order. The receipt opens the saved order’s private tracking page. Use Copy tracking link and reopen it in a second tab. Compare its reference with the one under Orders & delivery. Tap Refresh if the dashboard was already open.
+4. Select the order. Start processing, add an optional tracking reference, mark shipped and mark delivered. Customer confirmations are disabled during testing.
+5. Try cancelling a different order before shipping. Its units return to stock. Review and republish previously sold-out pieces manually. Items in order history can be archived but cannot be deleted.
+6. In Delivery settings, add or change a test area and fee. Uncheck availability to hide it. Previous orders retain their original details.
+
+Orders, photos, stock, delivery settings and tracking links survive restarts. The database lives in `C:\Development\HBEE\Hbee-local-data` beside the project. Keep this folder private. Stop the server before copying it for backup. The first start creates one sample order. Sign in again after restarting. Use fictional details only. The local server uses ports 5186 and 5187 and ignores .env.local. Use Ctrl+C in its terminal to stop it.
+
+The local server accepts ten checkout attempts per rolling minute across all tabs. The limit resets when the server stops. A hosted checkout needs its own shared limit and another concurrent purchase test against independent database connections.
+
+## Files and checks
+
+- main.jsx controls the bag and confirmation screen. Orders.jsx contains checkout, order history and delivery settings. orders.css handles layout.
+- supabase/migrations/20261217000600_orders.sql follows the five Stage 2 migrations. It defines protected order records, delivery areas and status transitions. This change has not been applied to hosted Supabase.
+- tests/place-order.sql runs only in the local fixture. It validates stock and totals, snapshots prices and reserves stock once per attempt. Never install this fixture on hosted Supabase.
+- tests/local.mjs supplies the local customer and admin API. tests/orders.mjs exercises the database rules.
+
+```powershell
+npm.cmd test
+npm.cmd run build
+git status --short
+```
+
+After a separate approval to migrate Hbee-dev, the optional local owner view can be enabled with VITE_ORDER_ADMIN=true in .env.local and npm.cmd run dev. This view would edit the configured database. Leave it unset for isolated tests. The production build keeps Stage 3 hidden.
+
+## Before accepting real orders
+
+Confirm delivery areas, fees, market and provider. Add a protected server checkout and payment verification before enabling real stock changes. Test verified and repeated payment notifications separately. This build cannot mark orders paid. The optional local email test below uses Resend’s test sender.
+
+## Resend owner alerts on your PC
+
+Normal stage3 runs stay offline. For real **test emails** use only the Resend account holder’s inbox until a domain is verified.
+
+1. Open C:\Users\waree\.hbee\resend.env in VS Code. Keep this file outside the repository. Never add a VITE_ prefix or put the sending key into browser code.
+2. Set HBEE_ORDER_EMAIL to the email you use to sign in to Resend. Set RESEND_API_KEY to a sending-only key from https://resend.com/api-keys. Save the file.
+3. Run npm.cmd run email:check to validate the format locally. This does not authenticate with Resend.
+4. Run npm.cmd run email:test to start a sample dashboard and send one linked test email. Leave it running and open View order details on this PC. Sign in with the local test account above. Restarting erases the order and sends another sample. This server blocks extra checkouts.
+5. For automatic alerts instead, stop the sample server with Ctrl+C and run npm.cmd run stage3:email. Use http://127.0.0.1:5232/#shop and http://127.0.0.1:5232/#admin. Port 5186 remains offline. Use only sample products, names and addresses.
+6. Complete a test checkout. Wait a few seconds, then use Refresh in Orders & delivery and open the order. Accepted means Resend accepted the request. Only the receiving inbox can confirm delivery. Check Resend logs for errors. No customer emails are sent.
+
+Only the owner receives the reference, product names, quantities, delivery fee and total. Customer details stay in the dashboard. The email queue is part of the disposable database and resets on server shutdown. Keep the server running while awaiting retries. Retries use one key per order and stop after four attempts or before Resend’s 24-hour window expires. Cancelled orders are skipped if still queued.
+
+The new migration 20261218000100_owner_alerts.sql follows 20261217000600_orders.sql. Neither has been applied remotely. A hosted release still needs persistent order creation, a scheduled server worker, verified sender domain, approved recipient and separate production testing. Do not deploy the disposable server.
+
+The customer success template in server/customerConfirmation.mjs is offline. Connect it only to a future server-verified payment record, with a unique notification per paid order. The local owner link must be switched to the approved hosted admin origin before release.
+
+## Customer tracking on this PC
+
+With npm.cmd run dev running, open http://127.0.0.1:5186/#admin. Use the disposable account above. Open the sample order and choose View customer tracking in a second tab. Start processing, then mark it shipped with a sample courier reference. Refresh status on the customer page or wait 30 seconds. The link gives anyone holding it access to that order summary for up to 90 days. Keep it private. Links from the previous temporary version expire when that old server stops. The separate email test commands still use disposable data.
+
+Preview customer emails shows five sample messages. No emails leave this preview. The payment and refund scenarios illustrate future verified events. Connecting automatic customer emails still requires a trusted payment source, a durable sending queue and an approved sender.
+
+The third local migration is 20261218000200_tracking.sql. It follows the owner alerts migration. All three remain local.

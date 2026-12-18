@@ -1,0 +1,18 @@
+.tracking{text-align:center;max-width:460px;overflow-wrap:anywhere}
+.tracking .trackSeal{width:46px;height:46px;margin:18px auto 12px;border-radius:50%;background:var(--champagne);display:grid;place-items:center}
+.tracking h2{font-size:32px;line-height:1.1;margin-bottom:10px}
+.tracking section{border:1px solid var(--line);padding:18px;border-radius:14px;text-align:left;margin:18px 0}
+.tracking h3{font-size:23px;margin-bottom:12px}
+.tracking ol{list-style:none;padding:16px 0 0;border-top:1px solid var(--line);margin:0}
+.tracking li{display:flex;position:relative;gap:14px;padding-bottom:20px}
+.tracking li:last-child{padding-bottom:0}
+.tracking li:not(:last-child):before{content:"";position:absolute;top:28px;left:13px;bottom:0;border-left:2px dashed var(--line)}
+.tracking li.reached:not(:last-child):not([aria-current]):before{border-left:2px solid var(--gold)}
+.tracking li span{border-radius:50%;width:28px;height:28px;border:2px solid var(--line);display:grid;place-items:center}
+.tracking li.reached span{background:var(--ink);color:var(--paper);border:0}
+.tracking li[aria-current] span{background:var(--gold);color:var(--black)}
+.tracking li small{display:block;margin-top:3px}
+.tracking section p:last-child{margin-bottom:0}
+.tracking button,.tracking a{min-height:44px}
+.tracking a{font-weight:600;text-decoration:underline}
+.tracking .inline{justify-content:center}
