@@ -1,3 +1,4 @@
+import {sendUnpaidReceipt} from '../server/unpaidReceipt.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {admin,asUser,db,other} from './fixture.mjs'
@@ -34,3 +35,26 @@ await asUser(admin,"select advance_order($1,'Received','Cancelled')",[first.id])
 assert.equal((await asUser(admin,'select stock from products where id=$1',[product.id]))[0].stock,2)
 await db.close()
 console.log('PASS: unpaid hosted checkout, duplicate prevention, owner access, notification and unchanged stock')
+
+const sent=[]
+const transport=async(url,opts)=>{
+  sent.push({data:JSON.parse(opts.body),key:opts.headers['Idempotency-Key']})
+  return {ok:true,json:async()=>({id:'test-id'})}
+}
+const sandbox={key:'fake',to:'owner@example.test'}
+await sendUnpaidReceipt(first,'other@example.test',sandbox,transport)
+await sendUnpaidReceipt(second,sandbox.to,sandbox,transport)
+assert.equal(sent.length,0)
+await sendUnpaidReceipt(first,sandbox.to,sandbox,transport)
+assert.equal(sent.length,1)
+assert.match(sent[0].data.text,/unpaid/)
+assert(sent[0].data.html.includes(first.reference))
+assert(!sent[0].data.html.includes('#admin'))
+assert.equal(sent[0].key,'hbee/unpaid-receipt/'+first.id)
+const sender={...sandbox,from:'store@example.test'}
+await sendUnpaidReceipt(first,'buyer@example.test',sender,transport)
+assert.deepEqual(sent[1].data.to,['buyer@example.test'])
+assert(sent[1].data.from.includes(sender.from))
+await sendUnpaidReceipt(first,'buyer@example.test,other@example.test',sender,transport)
+assert.equal(sent.length,2)
+console.log('PASS: unpaid receipt, restricted test recipient and separate owner link')

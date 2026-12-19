@@ -1,8 +1,9 @@
 import {createHmac,randomUUID} from 'node:crypto'
-import {sendOwnerMail,ownerMessage} from '../server/ownerEmail.mjs'
+import {sendMail,ownerMessage} from '../server/ownerEmail.mjs'
+
+import {sendUnpaidReceipt} from '../server/unpaidReceipt.mjs'
 
 const publicShop='https://hbee-collections.vercel.app'
-const previewShop='https://hbee-collections-git-stage3-orders-wareez-jpg1.vercel.app'
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
 export function validateInput(input){
@@ -61,9 +62,11 @@ export default async function checkout(req,res){
   }
   if(saved.lease){
     try{
-      const shop=VERCEL_ENV==='production'?publicShop:previewShop
-      const message=ownerMessage({...saved,payment:'test'},saved.items,shop)
-      const result=await sendOwnerMail({key,to},message,'hbee/unpaid/'+saved.id)
+      const message=ownerMessage({...saved,payment:'test'},saved.items,publicShop)
+      const [result]=await Promise.all([
+        sendMail({key,to},message,'hbee/unpaid/'+saved.id),
+        sendUnpaidReceipt(saved,order.buyer.email,{key,to,from:process.env.HBEE_RECEIPT_FROM}).catch(()=>null)
+      ])
       await rpc({action:'alert',attempt:order.attempt,lease:saved.lease,provider:result.id||null})
     }catch{/* A committed order is still visible in the dashboard. Never log buyer data. */}
   }

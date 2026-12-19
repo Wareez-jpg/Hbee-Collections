@@ -143,7 +143,7 @@ function App(){
   function content(){
     if(page==='receipt'&&preview&&preview.reference===id)return <section className="wrap narrow">
       <h2>{preview.saved?'Order received':'Checkout preview complete'}</h2>
-      <p className="checkoutNotice">{preview.saved?'Unpaid preview order saved. No payment was taken and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.'}</p>
+      <p className="checkoutNotice">{preview.saved?'Thank you. Hbee has received your order. Save your reference below. No payment was taken, no stock was reserved and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.'}</p>
       <p>Reference · <strong>{preview.reference}</strong></p>
       {preview.lines.map(line=><p className="row" key={line.id}>{line.name} × {line.qty}<strong>{money(line.price*line.qty)}</strong></p>)}
       <p className="row">Subtotal <strong>{money(preview.subtotal)}</strong></p>

@@ -1,4 +1,4 @@
-import {sendOwnerMail} from './ownerEmail.mjs'
+import {sendMail} from './ownerEmail.mjs'
 import {isPlaceholder} from '../storefront.js'
 
 // Installed only on the loopback test database. Stock changes roll back with the order.
@@ -55,7 +55,7 @@ export async function processStock(db,settings,request){
   const message={subject:'[TEST] Hbee Collections — Low stock',
     text:'Local test alert. At the last low-stock threshold, '+event.name+' had '+event.units+
       ' left. Check current stock in Products before restocking. http://127.0.0.1:5232/#admin'}
-  const result=await sendOwnerMail(settings,message,'hbee/test-stock/'+event.event_id,request)
+  const result=await sendMail(settings,message,'hbee/test-stock/'+event.event_id,request)
   await db.query(`update local_stock_alerts set accepted=$2, attempts=case when $3 then attempts else 4 end
     where event_id=$1`,[event.event_id,!!result.id,!!result.retry])
   return result.id?'accepted':result.retry&&event.attempts<4?'pending':'failed'
