@@ -10,3 +10,9 @@ export function shopPieces(rows,practice=false){
 }
 
 export const deliveryChoices=(rows,practice=false)=>rows.filter(z=>z.active && z.name?.trim() && (practice?z.name==='Test area':!isPlaceholder(z.name)))
+
+// A bag is a browser-local selection. Only the isolated order server can accept a checkout.
+export function canAddToBag(p){
+  return Boolean(p?.published && !p.demo && !p.archived && p.stock>0 &&
+    Number.isFinite(p.price) && p.price>0)
+}

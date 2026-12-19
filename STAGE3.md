@@ -1,13 +1,17 @@
 # Stage 3 on your PC
 
+Use `npm run dev` for the [shared catalogue](http://127.0.0.1:5195/). Sign in at /#admin with your Supabase account. Checkout previews guest details, reviews the bag against current stock and prices, then keeps a receipt in this tab only. Contact details stay in memory. No order is submitted, stock reserved, email sent or payment taken. Use fictional details. The original starter slideshow is available locally until the owner replaces it.
+
+## Isolated practice orders
+
 Start in C:\Development\HBEE\Hbee-Collections on branch stage3/orders.
 
 ```powershell
-npm.cmd run dev
+npm.cmd run dev:practice
 ```
 
 Use [the shop](http://127.0.0.1:5186/#shop), [the 390px preview](http://127.0.0.1:5186/phone.html) and [the owner dashboard](http://127.0.0.1:5186/#admin).
-The local test login is owner@example.test with the disposable fixture password `disposable-test`. It has no access to Hbee-dev. No keys or .env changes are needed. The shop, admin, guest checkout, tracking and email previews share one local database. The older stage3 and tracking commands are aliases for dev. Use only fictional details. The sample order reserves two of the four necklaces.
+The local test login is owner@example.test with the disposable fixture password `disposable-test`. It has no access to Hbee-dev. No keys or .env changes are needed. The shop, admin, guest checkout, tracking and email previews share one local database. The older stage3 and tracking commands are aliases for dev:practice. Use only fictional details. The sample order reserves two of the four necklaces.
 
 ## Personal welcome
 
@@ -66,7 +70,7 @@ The customer success template in server/customerConfirmation.mjs is offline. Con
 
 ## Customer tracking on this PC
 
-With npm.cmd run dev running, open http://127.0.0.1:5186/#admin. Use the disposable account above. Open the sample order and choose View customer tracking in a second tab. Start processing, then mark it shipped with a sample courier reference. Refresh status on the customer page or wait 30 seconds. The link gives anyone holding it access to that order summary for up to 90 days. Keep it private. Links from the previous temporary version expire when that old server stops. The separate email test commands still use disposable data.
+With npm.cmd run dev:practice running, open http://127.0.0.1:5186/#admin. Use the disposable account above. Open the sample order and choose View customer tracking in a second tab. Start processing, then mark it shipped with a sample courier reference. Refresh status on the customer page or wait 30 seconds. The link gives anyone holding it access to that order summary for up to 90 days. Keep it private. Links from the previous temporary version expire when that old server stops. The separate email test commands still use disposable data.
 
 Preview customer emails shows five sample messages. No emails leave this preview. The payment and refund scenarios illustrate future verified events. Connecting automatic customer emails still requires a trusted payment source, a durable sending queue and an approved sender.
 
@@ -86,7 +90,7 @@ Local inbox shows current low stock for published, non-practice products. Normal
 
 ### Local review fixes
 
-Use npm run dev and open /#admin. Open practice catalogue switches this tab to Test necklace and Test area with a separate bag. Use fictional details. If depleted, restock and publish Test necklace in Products. Keep Test area active in Delivery settings. Exit practice returns to the admin. The regular shop continues to hide fixtures.
+Use npm run dev:practice and open /#admin. Open practice catalogue switches this tab to Test necklace and Test area with a separate bag. Use fictional details. If depleted, restock and publish Test necklace in Products. Keep Test area active in Delivery settings. Exit practice returns to the admin. The regular shop continues to hide fixtures.
 
 Finder preferences & purity is optional. Only select verified tags. Existing pieces have no inferred attributes. Reopen the product after a conflicting save. A revision changes on every product update, including sales and cancellations. Before a later hosted release, apply 20261218000300_product_revision.sql followed by 20261218000400_finder_tags.sql after the existing migrations. The local database runs them automatically.
 

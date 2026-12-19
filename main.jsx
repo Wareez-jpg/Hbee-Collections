@@ -1,3 +1,4 @@
+import {canAddToBag as eligible} from './storefront'
 import {practising,switchPractice} from './practice'
 import Tracking from './Tracking'
 import ShopMenu from './ShopMenu'
@@ -6,7 +7,7 @@ import {collections,section,shopLink,groupFor} from './collections'
 import React, {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
 import {ShoppingBag, ArrowRight, ArrowLeft, Search, Heart, Menu, X, Plus, Minus, Moon, Sun} from 'lucide-react'
-import {Checkout,money,testOrders} from './Orders'
+import {Checkout,money} from './Orders'
 import './style.css'
 import ProductAdmin from './ProductAdmin'
 import {useCatalogue,usePhoto} from './productStore'
@@ -92,7 +93,6 @@ function App(){
     window.addEventListener('hashchange',navigate)
     return ()=>window.removeEventListener('hashchange',navigate)
   },[])
-  const eligible=p=>testOrders && p.published && !p.demo && p.stock>0 && Number.isFinite(p.price) && p.price>0
   const items = products.filter(p=>eligible(p) && cart[p.id]>0).map(p=>({id:p.id,qty:cart[p.id],price:p.price}))
   const subtotal=items.reduce((sum,i)=>sum+Math.round(i.price*100)*i.qty,0)/100
   const stale=Object.keys(cart).some(key=>{
@@ -105,7 +105,20 @@ function App(){
     sessionStorage.removeItem('attempt')
     setCart({...cart,[key]:qty})
   }
+  const [preview,setPreview]=useState(()=>{
+    try{return JSON.parse(sessionStorage.getItem('hbee-preview-receipt'))}catch{return null}
+  })
   function finishOrder(receipt){
+    if(receipt.preview){
+      const summary={reference:receipt.reference,subtotal:receipt.subtotal,
+        lines:items.map(i=>({...i,name:findProduct(i.id).name}))}
+      setPreview(summary)
+      try{sessionStorage.setItem('hbee-preview-receipt',JSON.stringify(summary))}catch{/* In-memory receipt still works. */}
+      setCart({})
+      sessionStorage.removeItem('attempt')
+      location.replace('#receipt/'+receipt.reference)
+      return
+    }
     setCart({})
     sessionStorage.removeItem('attempt')
     location.replace('#track/'+receipt.link)
@@ -128,6 +141,14 @@ function App(){
     <Tracking key={route} token={route.slice(6)}/></>
   if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/><ThemeSwitch/></header><ProductAdmin route={route}/></>
   function content(){
+    if(page==='receipt'&&preview&&preview.reference===id)return <section className="wrap narrow">
+      <h2>Checkout preview complete</h2>
+      <p className="checkoutNotice">No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.</p>
+      <p>Reference · <strong>{preview.reference}</strong></p>
+      {preview.lines.map(line=><p className="row" key={line.id}>{line.name} × {line.qty}<strong>{money(line.price*line.qty)}</strong></p>)}
+      <p className="row">Subtotal <strong>{money(preview.subtotal)}</strong></p>
+      <a className="button" href="#shop">Continue shopping</a>
+    </section>
     if(loading)return null
     if(catalogueError)return <p className="wrap" role="alert">We couldn’t load the collection. Please try again.</p>
     if(!page) return <>
@@ -173,7 +194,7 @@ function App(){
         <div className="actions">{eligible(p)?<button className="button" disabled={cart[id]>=Math.min(99,p.stock)} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
         {cart[id]>=Math.min(99,p.stock)?'Stock limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:<a className="button" href={whatsapp?whatsapp+'?text='+encodeURIComponent('Hi Hbee! Could you tell me more about '+p.name+'?'):instagram} target="_blank" rel="noreferrer">Ask about this piece</a>}{favourite(p)}</div>
       </div></div></section>
-    if(!testOrders)return <section className="wrap"><a href="#shop">Back to shop →</a></section>
+    if(page!=='checkout'&&page!=='bag')return <section className="wrap"><a href="#shop">Back to shop →</a></section>
     const checkout = page==='checkout' && count>0 && !stale
     return <section className="wrap narrow"><h2>{checkout?'Checkout':'Your bag'}</h2>
       {checkout&&<p className="checkoutNotice">Preview only. No payment will be taken.</p>}
@@ -198,7 +219,7 @@ function App(){
   }
   return <>
     {practising&&<div className="practiceSwitch">Practice catalogue · Fictional data <button onClick={()=>switchPractice(false)}>Exit practice</button></div>}
-    <header className={testOrders?"bagHeader":""}>
+    <header className="bagHeader">
       <div className="mobile">
         <button className="icon" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
         <a className="icon" href="#search" aria-label="Search" onClick={()=>setMenu(false)}><Search/></a>
@@ -208,7 +229,7 @@ function App(){
       <div className="tools" onClick={()=>setMenu(false)}>
         <a className="icon desktopSearch" href="#search" aria-label="Search"><Search/></a>
         <a className="icon" href="#saved" aria-label="Saved pieces"><Heart/></a>
-        {testOrders&&<a className="icon" aria-label="Shopping bag" href="#bag"><ShoppingBag/>{count>0&&<b>{count}</b>}</a>}
+        <a className="icon" aria-label="Shopping bag" href="#bag"><ShoppingBag/>{count>0&&<b>{count}</b>}</a>
         <ThemeSwitch/>
       </div>
     </header>

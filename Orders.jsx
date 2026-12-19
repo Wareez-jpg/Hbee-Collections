@@ -1,12 +1,12 @@
 import {practising} from './practice'
 import Customers from './Customers'
-import {isPlaceholder} from './storefront'
+import {isPlaceholder,canAddToBag} from './storefront'
 import BusinessOverview from './BusinessOverview'
 import {deliveryChoices} from './storefront'
 import {whatsapp,instagram} from './shopSettings'
 import React,{useState,useEffect} from 'react'
 import {ChevronRight,ArrowLeft} from 'lucide-react'
-import {client,checked} from './productStore'
+import {client,checked,catalogueRows} from './productStore'
 import {priceLabel} from './finder'
 import './orders.css'
 
@@ -21,7 +21,80 @@ const date=value=>new Date(value).toLocaleString('en-GB',{dateStyle:'medium',tim
 const next={Received:'Processing',Processing:'Shipped',Shipped:'Delivered'}
 const labels={Processing:'Start processing',Shipped:'Mark shipped',Delivered:'Mark delivered'}
 
-export function Checkout({items,subtotal,finish}){
+export function Checkout(props){
+  if(testOrders)return <PracticeCheckout {...props}/>
+  return <GuestPreview {...props}/>
+}
+
+// This preview never serializes contact information or calls an order endpoint.
+function GuestPreview({items,subtotal,finish}){
+  const [buyer,review]=useState(null)
+  const [busy,wait]=useState(false)
+  const [error,fail]=useState('')
+  const panel=React.useRef(null)
+  useEffect(()=>{
+    if(buyer)panel.current?.focus()
+  },[buyer])
+  function checkDetails(event){
+    event.preventDefault()
+    const fields=Object.fromEntries(Array.from(new FormData(event.currentTarget),([key,value])=>[key,value.trim()]))
+    if(!fields.name||!fields.city||!fields.region||fields.address.length<5)return fail('Check your name and delivery address.')
+    if(!/^[+0-9 ()-]+$/.test(fields.phone)||!/^\d{7,15}$/.test(fields.phone.replace(/\D/g,'')))return fail('Check your phone number.')
+    fail('')
+    review(fields)
+  }
+  async function complete(){
+    if(busy)return
+    wait(true)
+    fail('')
+    try{
+      const current=await catalogueRows()
+      const changed=items.some(i=>{
+        const product=current.find(p=>p.id===i.id)
+        return !canAddToBag(product)||product.price!==i.price||product.stock<i.qty
+      })
+      if(changed)return fail('Price or availability changed. Return to your bag to review it.')
+      if(!panel.current)return
+      finish({preview:true,reference:'HB-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase(),subtotal})
+    }catch{fail('Could not check availability. Please try again.')}
+    finally{wait(false)}
+  }
+  return <>
+    <form id="guest-details" className="admin guest" hidden={!!buyer} autoComplete="off" onSubmit={checkDetails}>
+      <GuestDetails>
+        <label>City or town<input name="city" required maxLength={80}/></label>
+        <label>State or region<input name="region" required maxLength={80}/></label>
+      </GuestDetails>
+    </form>
+    {buyer&&<div className="guest" ref={panel} tabIndex={-1}>
+      <div className="row"><h3>Review order</h3><button disabled={busy} className="remove" onClick={()=>{review(null);fail('')}}>Edit details</button></div>
+      <p>{buyer.name}<br/>{buyer.email}<br/>{buyer.phone}</p>
+      <h3>Deliver to</h3>
+      <p>{buyer.address}<br/>{buyer.city}, {buyer.region}</p>
+    </div>}
+    <div className="totals">
+      <div>Delivery <span>To be confirmed</span></div>
+      <div><strong>Subtotal</strong><strong>{money(subtotal)}</strong></div>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    {!buyer&&<button className="button" type="submit" form="guest-details">Review order</button>}
+    {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':'Complete preview'}</button>}
+  </>
+}
+
+function GuestDetails({children}){
+  return <>
+      <h3>Contact details</h3>
+      <label>Full name<input name="name" required maxLength={100}/></label>
+      <label>Email<input name="email" required type="email" maxLength={254}/></label>
+      <label>Phone<input name="phone" required type="tel" minLength={7} maxLength={25}/></label>
+      <h3>Delivery</h3>
+      {children}
+      <label>Delivery address<textarea name="address" required minLength={5} maxLength={400} rows={3}/></label>
+  </>
+}
+
+function PracticeCheckout({items,subtotal,finish}){
   const [zones,setZones]=useState(null)
   const [area,select]=useState('')
   const [busy,wait]=useState(false)
@@ -64,16 +137,12 @@ export function Checkout({items,subtotal,finish}){
   </>
   return <form className="admin guest" onSubmit={submit} autoComplete="off">
     <fieldset disabled={busy}>
-      <h3>Contact details</h3>
-      <label>Full name<input name="name" required maxLength={100}/></label>
-      <label>Email<input name="email" required type="email" maxLength={254}/></label>
-      <label>Phone<input name="phone" required type="tel" minLength={7} maxLength={25}/></label>
-      <h3>Delivery</h3>
+      <GuestDetails>
       <label>Delivery area<select value={area} onChange={e=>select(e.target.value)} required>
         <option value="">Choose an area</option>
         {zones.map(z=><option key={z.id} value={z.id}>{z.name} · {money(z.fee)}</option>)}
       </select></label>
-      <label>Delivery address<textarea name="address" required minLength={5} maxLength={400} rows={3}/></label>
+      </GuestDetails>
       <Totals subtotal={subtotal} fee={zone?.fee}/>
       {error&&<p role="alert">{error}</p>}
       <button disabled={!zone} className="button">{busy?'Confirming…':'Save order'}</button>

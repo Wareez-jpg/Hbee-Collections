@@ -25,14 +25,14 @@
 @media(max-width:899px){
   header.bagHeader{display:grid;grid-template-columns:1fr auto 1fr}
   header.bagHeader .brand{width:auto}
-  header.bagHeader .brand img{width:min(38vw,172px)}
+  header.bagHeader .brand img{width:min(43vw,182px)}
   header.bagHeader .brand span{position:absolute;bottom:12px;text-align:center}
   header.bagHeader .brand{padding-bottom:22px}
   header.bagHeader .tools{justify-self:end;margin-right:0}
   header.bagHeader .mobile{margin-left:0}
   header.bagHeader .tools b{right:3px}
   header.bagHeader .tools .themeSwitch{position:absolute;right:3%;top:0}
-  header.bagHeader .tools .icon{margin-top:18px}
+  header.bagHeader .tools .icon{margin-top:0}
   .item .step{flex-wrap:wrap;gap:0}
 }
 

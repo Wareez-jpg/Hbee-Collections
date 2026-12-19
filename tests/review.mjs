@@ -36,6 +36,11 @@ await store.db.close()
 const photos=visibleSlides(['cover','coin','wave','links','hoops','second.jpg'])
 assert.deepEqual(photos,['cover','second.jpg'])
 assert.deepEqual(visibleSlides(['coin']),['cover'])
+const originalGallery=['cover','coin','wave','links','hoops']
+assert.deepEqual(visibleSlides(originalGallery,true),originalGallery)
+assert.deepEqual(visibleSlides(originalGallery,false),['cover'])
+assert.deepEqual(visibleSlides(['cover'],true),['cover'])
+assert.deepEqual(visibleSlides(['cover','second.jpg'],true),['cover','second.jpg'])
 let active=0, tick
 const page={hidden:false}
 const clock={

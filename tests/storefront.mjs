@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {shopPieces,deliveryChoices} from '../storefront.js'
+import {canAddToBag,shopPieces,deliveryChoices} from '../storefront.js'
 import {priceLabel} from '../finder.js'
 
 const product={name:'Necklace',photo_path:'file.jpg',price:null,stock:1,published:true,demo:false}
@@ -20,3 +20,10 @@ console.log('PASS: storefront filters practice content without changing admin re
 
 assert.deepEqual(shopPieces(entries,true).map(p=>p.name),['Test necklace'])
 assert.deepEqual(deliveryChoices([{name:'Test area',active:true},area],true).map(z=>z.name),['Test area'])
+
+const priced={...product,price:12500}
+assert.equal(canAddToBag(priced),true)
+for(const change of [{price:null},{price:0},{price:-1},{price:NaN},{stock:0},{published:false},{demo:true},{archived:true}]){
+  assert.equal(canAddToBag({...priced,...change}),false)
+}
+console.log('PASS: only published, priced and available pieces can enter a bag')

@@ -1,6 +1,8 @@
 # Stage 3 local development
 
-Run `npm run dev` for the shop and admin at http://127.0.0.1:5186/#admin. See [Stage 3](STAGE3.md) for the local login, tracking and email previews. Local test data persists in ../Hbee-local-data outside Git. Use fictional orders only. The legacy command below can connect to hosted Supabase.
+Run `npm run dev` for the [shop](http://127.0.0.1:5195/) and [admin](http://127.0.0.1:5195/#admin). This uses the Supabase project in .env.local. Admin changes affect that shared catalogue. Bags stay in the browser and guest checkout previews produce a tab-only receipt without sending orders or taking payment.
+
+For isolated order testing, see [Stage 3](STAGE3.md).
 
 # Stage 2 development
 
@@ -39,7 +41,7 @@ The public @hbeecollections grid showed portrait close-ups on hands, necks and c
 
 ## Verification and next stage
 
-Run `npm run build` to check the React bundle. Use `npm run dev:supabase` for checkout because the static bundle alone has no order server. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
+Run `npm run build` to check the React bundle. Use `npm run dev:practice` for fictional checkouts. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
 
 Stage 2 needs owner sign-in, a private database, photo management, prices, variants, inventory, sold-out visibility, order history and independent payment and fulfilment states. Confirm selling country, currency, delivery areas and fees before choosing a hosted provider. Agree the provider before connecting its sandbox. Recalculate totals and validate stock on the server. Verify signed payment events and match order, currency and amount. Save the event ID and perform the paid transition and stock deduction once in a single database transaction. Test duplicate events, concurrent buyers and failed payments. Keep credentials outside source control and customer data outside the project. Public deployment and live payments require explicit approval.
 
