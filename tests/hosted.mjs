@@ -1,3 +1,4 @@
+import {fulfil} from '../api/fulfil.js'
 import {sendUnpaidReceipt} from '../server/unpaidReceipt.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -33,6 +34,56 @@ assert(!mail.html.includes(order.buyer.email))
 await assert.rejects(asUser(admin,"select advance_order($1,'Received','Processing')",[first.id]))
 await asUser(admin,"select advance_order($1,'Received','Cancelled')",[first.id])
 assert.equal((await asUser(admin,'select stock from products where id=$1',[product.id]))[0].stock,2)
+
+assert.match(first.link,/^[0-9a-f]{64}$/)
+assert.equal(first.link,second.link)
+const tracked=async token=>(await asUser(null,'select track_order($1) as result',[token]))[0].result
+assert.equal((await tracked(first.link)).fulfilment,'Cancelled')
+const fresh=await submit({...order,attempt:randomUUID()})
+assert.notEqual(fresh.link,first.link)
+const rpc=(payload,user=admin,secret='fixture')=>db.transaction(async tx=>{
+  await tx.query("select set_config('request.headers',$1,true),set_config('request.jwt.claim.sub',$2,true)",
+    [JSON.stringify({'x-hbee-checkout':secret}),user||''])
+  await tx.exec(user?'set local role authenticated':'set local role anon')
+  return (await tx.query('select preview_fulfil($1) as result',[JSON.stringify(payload)])).rows[0].result
+})
+const start={action:'advance',id:fresh.id,expected:'Received',destination:'Processing'}
+await assert.rejects(rpc(start,null))
+await assert.rejects(rpc(start,other))
+await assert.rejects(rpc(start,admin,'wrong'))
+await rpc(start)
+await assert.rejects(rpc(start))
+const ship={...start,expected:'Processing',destination:'Shipped'}
+await assert.rejects(rpc(ship))
+const settings={to:order.buyer.email,key:'fake'}
+const updates=[]
+const capture=async(url,opts)=>{
+  updates.push(JSON.parse(opts.body))
+  return {ok:true,json:async()=>({id:'mock'})}
+}
+const shipment={...ship,courier:'Test & Co',tracking:'T-123',email:'attacker@example.test'}
+assert.equal((await fulfil(shipment,rpc,settings,capture)).notice,'accepted')
+await assert.rejects(fulfil(shipment,rpc,settings,capture))
+await assert.rejects(fulfil({...shipment,action:'retry'},rpc,settings,capture))
+const view=await tracked(fresh.link)
+assert.equal(view.tracking,'T-123')
+assert.equal(view.courier,'Test & Co')
+assert.equal(view.preview,true)
+assert(!JSON.stringify(view).includes(order.buyer.email))
+assert.deepEqual(updates[0].to,[order.buyer.email])
+assert(updates[0].html.includes('Test &amp; Co'))
+assert(updates[0].html.includes('#track/'+fresh.link))
+assert(!updates[0].html.includes('#admin'))
+const deliver={...start,expected:'Shipped',destination:'Delivered'}
+assert.equal((await fulfil(deliver,rpc,settings,async()=>({ok:false,status:503}))).notice,'failed')
+assert.equal((await fulfil({...deliver,action:'retry'},rpc,settings,capture)).notice,'accepted')
+assert.equal(updates.length,2)
+assert.equal((await tracked(fresh.link)).fulfilment,'Delivered')
+assert.equal((await asUser(admin,'select stock from products where id=$1',[product.id]))[0].stock,2)
+const outside=await submit({...order,attempt:randomUUID(),buyer:{...order.buyer,email:'other@example.test'}})
+assert.equal((await fulfil({...start,id:outside.id,destination:'Cancelled'},rpc,settings,capture)).notice,'skipped')
+assert.equal(updates.length,2)
+console.log('PASS: private tracking, admin transitions, courier, email retry and test recipient restriction')
 await db.close()
 console.log('PASS: unpaid hosted checkout, duplicate prevention, owner access, notification and unchanged stock')
 
@@ -48,6 +99,8 @@ assert.equal(sent.length,0)
 await sendUnpaidReceipt(first,sandbox.to,sandbox,transport)
 assert.equal(sent.length,1)
 assert.match(sent[0].data.text,/unpaid/)
+assert(sent[0].data.html.includes('#track/'+first.link))
+assert(sent[0].data.text.includes('#track/'+first.link))
 assert(sent[0].data.html.includes(first.reference))
 assert(!sent[0].data.html.includes('#admin'))
 assert.equal(sent[0].key,'hbee/unpaid-receipt/'+first.id)

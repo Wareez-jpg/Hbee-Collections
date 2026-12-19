@@ -110,7 +110,7 @@ function App(){
   })
   function finishOrder(receipt){
     if(receipt.preview){
-      const summary={saved:receipt.saved,reference:receipt.reference,subtotal:receipt.subtotal,
+      const summary={link:receipt.link,saved:receipt.saved,reference:receipt.reference,subtotal:receipt.subtotal,
         lines:items.map(i=>({...i,name:findProduct(i.id).name}))}
       setPreview(summary)
       try{sessionStorage.setItem('hbee-preview-receipt',JSON.stringify(summary))}catch{/* In-memory receipt still works. */}
@@ -147,7 +147,11 @@ function App(){
       <p>Reference · <strong>{preview.reference}</strong></p>
       {preview.lines.map(line=><p className="row" key={line.id}>{line.name} × {line.qty}<strong>{money(line.price*line.qty)}</strong></p>)}
       <p className="row">Subtotal <strong>{money(preview.subtotal)}</strong></p>
-      <a className="button" href="#shop">Continue shopping</a>
+      {preview.saved&&/^[a-f0-9]{64}$/.test(preview.link)&&<>
+        <a className="button" href={'#track/'+preview.link}>Track my order</a>
+        <p>Keep your tracking link private. It expires after 90 days.</p>
+      </>}
+      <a className="button secondary" href="#shop">Continue shopping</a>
     </section>
     if(loading)return null
     if(catalogueError)return <p className="wrap" role="alert">We couldn’t load the collection. Please try again.</p>

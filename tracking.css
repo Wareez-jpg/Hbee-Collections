@@ -16,3 +16,5 @@
 .tracking button,.tracking a{min-height:44px}
 .tracking a{font-weight:600;text-decoration:underline}
 .tracking .inline{justify-content:center}
+
+.tracking section,.tracking .row{overflow-wrap:anywhere}

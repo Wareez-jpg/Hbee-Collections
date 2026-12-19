@@ -8,7 +8,7 @@ export function overview(orders,products,now=new Date()){
   week.setDate(today.getDate()-(today.getDay()+6)%7)
   const month=new Date(now.getFullYear(),now.getMonth(),1)
   const periods=[['Today',today],['This week',week],['This month',month]]
-  const previews=orders.filter(o=>o.preview_only && o.fulfilment==='Received')
+  const previews=orders.filter(o=>o.preview_only && ['Received','Processing','Shipped'].includes(o.fulfilment))
   const requested=previews.reduce((sum,o)=>sum+o.order_items.reduce((n,line)=>n+line.quantity,0),0)
   const real=orders.filter(o=>o.payment!=='test')
   const completed=real.filter(o=>o.payment==='paid' && o.fulfilment==='Delivered')

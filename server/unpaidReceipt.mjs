@@ -1,3 +1,4 @@
+import {trackingUrl} from './customerUpdates.mjs'
 import {escapeHtml,sendMail} from './ownerEmail.mjs'
 
 const currency=new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN'})
@@ -12,16 +13,18 @@ export async function sendUnpaidReceipt(saved,email,{key,to,from},request=fetch)
     if(!mailbox.test(from)||/@resend\.dev$/i.test(from))return {skipped:'invalid sender'}
   }else if(email.toLowerCase()!==to.toLowerCase())return {skipped:'test inbox only'}
 
+  const link=saved.link?trackingUrl('https://hbee-collections.vercel.app',saved.link):null
+  const action=link?'<p><a style="display:block;text-align:center;background:#f2ce78;color:#201b12;border-radius:8px;padding:14px;text-decoration:none;font-weight:bold" href="'+link+'">Track my order →</a></p><small>Keep this link private.</small>':''
   const subject='Hbee Collections — Order received · '+saved.reference
   const note='Thank you for choosing Hbee Collections. This preview order is unpaid. No payment was taken, no items were reserved and nothing will be shipped.'
   const lines=saved.items.map(i=>i.name+' × '+i.quantity+' — '+currency.format(i.unit_price*i.quantity))
   const subtotal='Subtotal · '+currency.format(saved.subtotal)
   const help='Please keep your reference for enquiries. Delivery fees are not included.'
-  const text=[subject,note,...lines,subtotal,help].join('\n\n')
+  const text=[subject,note,...lines,subtotal,help,link?"Track my order: "+link+" (private link)":""].join('\n\n')
   const html='<div style="max-width:500px;margin:auto;background:#fffcf5;color:#201b12;font:16px/1.5 Arial,sans-serif">'+
-    '<div style="padding:24px;background:#100f0d;color:#f2ce78;text-align:center;font:24px Georgia,serif">Hbee Collections</div>'+
+    '<div style="padding:24px;background:#100f0d;color:#f2ce78;text-align:center;font:24px Georgia,serif">Hbee Collections<br><i style="font-size:14px">Hub of affordable luxury pure gold jewellery</i></div>'+
     '<div style="padding:24px"><h2>Order received</h2><strong>'+saved.reference+'</strong><p>'+note+'</p>'+
     lines.map(line=>'<p>'+escapeHtml(line)+'</p>').join('')+
-    '<hr><strong>'+subtotal+'</strong><p>'+help+'</p></div></div>'
+    '<hr><strong>'+subtotal+'</strong><p>'+help+'</p>'+action+'</div></div>'
   return sendMail({key,to:email,from},{subject,text,html},'hbee/unpaid-receipt/'+saved.id,request)
 }

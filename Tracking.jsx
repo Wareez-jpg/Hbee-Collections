@@ -58,6 +58,7 @@ export default function Tracking({token}){
         <button className="button" onClick={copyLink}>Copy tracking link</button>
         <p role="status">{notice||'Save this private link to check your order later.'}</p>
         <section>
+          {order.preview&&<p>Unpaid preview. Delivery updates are simulated. No parcel will be sent.</p>}
           <h3>Delivery progress</h3>
           <ol>{steps.map(status=>{
             const event=history.find(e=>e.status===status)
@@ -68,13 +69,13 @@ export default function Tracking({token}){
                 <small>{event?when(event.at):'Pending'}</small></div>
             </li>
           })}</ol>
-          {order.tracking&&<p>Courier tracking number<br/><strong>{order.tracking}</strong></p>}
+          {order.tracking&&<p>{order.courier||'Courier'} tracking number<br/><strong>{order.tracking}</strong></p>}
         </section>
         {!practice&&<section>
           <h3>Order details</h3>
           {order.items?.map((item,i)=><p key={i}>{item.name} × {item.quantity}</p>)}
-          <div className="row"><span>Delivery</span>{money(order.delivery_fee)}</div>
-          <p className="row"><strong>Order total</strong><strong>{money(order.total)}</strong></p>
+          <div className="row"><span>Delivery</span>{order.preview?'To be confirmed':money(order.delivery_fee)}</div>
+          <p className="row"><strong>{order.preview?'Subtotal':'Order total'}</strong><strong>{money(order.total)}</strong></p>
           {order.payment==='test'&&<p>Payment · No charge</p>}
         </section>}
       </>}

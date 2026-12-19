@@ -36,7 +36,7 @@ export function ownerMessage(order,items,shop){
   const rows=lines.map(([label,value])=>
     '<tr><td style="padding:10px 0">'+escapeHtml(label)+'</td><td align="right">'+escapeHtml(value)+'</td></tr>').join('')
   const html='<div style="max-width:490px;margin:auto;color:#201b12;background:#fffcf5;font:16px Arial,sans-serif">'+
-    '<div style="padding:24px;background:#100f0d;color:#f2ce78;text-align:center;font:24px Georgia,serif">Hbee Collections</div>'+
+    '<div style="padding:24px;background:#100f0d;color:#f2ce78;text-align:center;font:24px Georgia,serif">Hbee Collections<br><i style="font-size:14px">Hub of affordable luxury pure gold jewellery</i></div>'+
     '<div style="padding:24px"><p style="color:#75521a">'+note+'</p><h2>New order '+order.reference+'</h2>'+
     '<table width="100%" style="border-block:1px solid #dfd3b8">'+rows+'</table>'+
     '<p style="margin:24px 0"><a href="'+url+'" style="display:inline-block;background:#f2ce78;color:#100f0d;text-decoration:none;padding:15px 24px;border-radius:7px;font-weight:bold">View order details</a></p>'+

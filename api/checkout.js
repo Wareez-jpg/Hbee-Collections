@@ -64,5 +64,5 @@ export default async function checkout(req,res){
       await rpc({action:'alert',attempt:order.attempt,lease:saved.lease,provider:result.id||null})
     }catch{console.warn('Hbee email status write failed',saved.reference)}
   }
-  return res.status(200).json({reference:saved.reference,subtotal:saved.subtotal})
+  return res.status(200).json({reference:saved.reference,subtotal:saved.subtotal,link:saved.link})
 }

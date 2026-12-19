@@ -13,13 +13,14 @@ const messages={
 
 // Only used by the local test harness and by the verification gate below.
 // All checkout text is escaped. No admin URL or personal data belongs in the link.
-function render(order,event,link,preview){
-  const [heading,copy]=messages[event]
+function render(order,event,link,preview,simulation=false){
+  const [heading,copy]=simulation?['Test update · '+event,'This is an unpaid checkout test. No parcel has been sent and no payment was taken.']:messages[event]
   const ref=order.reference
   const disclaimer=preview?'PREVIEW ONLY · TEST ORDER · NO PAYMENT OR EMAIL':''
-  const tracking=['Shipped','Delivered'].includes(event)&&order.tracking?'Courier tracking number: '+order.tracking:''
+  const tracking=['Shipped','Delivered'].includes(event)&&order.tracking?(order.courier?order.courier+' · ':'')+'Courier tracking number: '+order.tracking:''
   const rows=order.order_items.map(i=>[i.name+' × '+i.quantity,money(i.quantity*i.unit_price)])
-  rows.push(['Delivery',money(order.delivery_fee)],[event==='Received'?'Total paid':event==='Refunded'?'Refund amount':'Order total',money(order.total)])
+  if(simulation)rows.push(['Subtotal',money(order.subtotal)])
+  else rows.push(['Delivery',money(order.delivery_fee)],[event==='Received'?'Total paid':event==='Refunded'?'Refund amount':'Order total',money(order.total)])
   const lines=rows.map(([label,amount])=>'<tr><td style="padding:10px 0">'+escape(label)+'</td><td align="right">'+escape(amount)+'</td></tr>').join('')
   const subject=(preview?'[PREVIEW] ':'')+'Hbee Collections — '+heading+' · '+ref
   const text=[disclaimer,heading,copy,'Order reference: '+ref,tracking,...rows.map(row=>row.join('  ')),
@@ -39,7 +40,7 @@ function render(order,event,link,preview){
   return {subject,text,html}
 }
 
-function trackingUrl(origin,token){
+export function trackingUrl(origin,token){
   if(!/^[a-f0-9]{64}$/.test(token))throw Error('Missing tracking token')
   const url=new URL(origin)
   if(url.origin!==origin || (url.protocol!=='https:'&&url.hostname!=='127.0.0.1'))throw Error('Invalid store origin')
@@ -81,4 +82,10 @@ export function localNotice(order,event,token,origin){
      !order.order_events.some(entry=>entry.status===event)||
      new URL(origin).hostname!=='127.0.0.1')return null
   return render(order,event,trackingUrl(origin,token),true)
+}
+
+export function simulatedUpdate(saved){
+  if(!['Shipped','Delivered','Cancelled'].includes(saved.event))throw Error('Invalid preview event')
+  return render({...saved,order_items:saved.items},saved.event,
+    trackingUrl('https://hbee-collections.vercel.app',saved.link),false,true)
 }

@@ -58,7 +58,7 @@ function GuestPreview({items,subtotal,finish}){
         if(!response.ok)return fail(({details:'Check your contact and delivery details.',limit:'Too many attempts. Please wait before trying again.',
           changed:'Your bag or order details changed. Check your bag before trying again.'})[result.error]||'Unable to confirm. Retry with the same details.')
         if(!/^HB-[A-F0-9]{12}$/.test(result.reference))throw Error()
-        finish({preview:true,saved:true,reference:result.reference,subtotal:result.subtotal})
+        finish({preview:true,saved:true,link:result.link,reference:result.reference,subtotal:result.subtotal})
         return
       }
       const current=await catalogueRows()
@@ -268,7 +268,6 @@ function Detail({order:o,back,reload}){
   const [link,setLink]=useState('')
   useEffect(()=>{
     let active=true
-    if(o.preview_only)return
     client.rpc('owner_tracking_link',{order_key:o.id}).then(({data})=>{
       if(active&&/^[a-f0-9]{64}$/.test(data))setLink('#track/'+data)
     })
@@ -277,14 +276,33 @@ function Detail({order:o,back,reload}){
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
   const [tracking,setTracking]=useState('')
-  const destination=!o.preview_only&&next[o.fulfilment]
-  async function advance(status){
-    if(status==='Cancelled'&&!window.confirm(o.preview_only?'Cancel this unpaid order? Stock will stay unchanged.':'Cancel '+o.reference+' and return its stock? Sold-out pieces will stay hidden until republished.'))return
+  const [courier,setCourier]=useState('')
+  const destination=next[o.fulfilment]
+  const currentEvent=o.order_events.find(e=>e.status===o.fulfilment)
+  const canRetry=currentEvent && Date.now()-Date.parse(currentEvent.created_at)<23*3600000 &&
+    (currentEvent.notice==='failed'||(currentEvent.notice==='sending'&&Date.now()-Date.parse(currentEvent.claimed_at)>60000))
+  async function advance(status,action='advance'){
+    if(o.preview_only&&action==='advance'&&status==='Shipped'&&(!tracking.trim()||!courier.trim()))
+      return fail('Enter a test courier and tracking number.')
+
+    if(action==='advance'&&status==='Cancelled'&&!window.confirm(o.preview_only?'Cancel this unpaid order? Stock will stay unchanged.':'Cancel '+o.reference+' and return its stock? Sold-out pieces will stay hidden until republished.'))return
     wait(true)
     try{
+      if(o.preview_only){
+        const {data:{session}}=await client.auth.getSession()
+        if(!session)throw Error()
+        const response=await fetch('/api/fulfil',{
+          method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+          body:JSON.stringify({action,id:o.id,expected:o.fulfilment,destination:status,courier,tracking})
+        })
+        if(!response.ok)throw Error()
+        const {notice}=await response.json()
+        reload(o.reference+' · '+status+(notice==='unknown'?' · Refresh to check the email status.':''))
+        return
+      }
       checked(await client.rpc('advance_order',{order_key:o.id,expected:o.fulfilment,destination:status,tracking_code:tracking}))
       reload(o.reference+' · '+status)
-    }catch{fail('Update failed. Return to the list and refresh before retrying.')}
+    }catch{fail('Could not confirm the update. Refresh the order before retrying.')}
     finally{wait(false)}
   }
   return <div className="orderDetail">
@@ -304,7 +322,7 @@ function Detail({order:o,back,reload}){
     <h3>Order history</h3>
     {[...o.order_events].sort((a,b)=>a.created_at.localeCompare(b.created_at)).map(e=>
       <div key={e.status} className="lineItem"><span>{e.status}</span><small>{date(e.created_at)}</small></div>)}
-    {o.tracking&&<p>Tracking reference · {o.tracking}</p>}
+    {o.tracking&&<p>{o.courier||'Tracking reference'} · {o.tracking}</p>}
     {link&&<a className="button secondary" href={link} target="_blank" rel="noreferrer">View customer tracking</a>}
     <h3>Owner email</h3>
     <p>{!mailEnabled?'Preview only · Sending disabled':({
@@ -319,8 +337,14 @@ function Detail({order:o,back,reload}){
     <p>Payment confirmation requires verified payment.</p>
     {testOrders&&link&&<EmailPreview order={o}/>}
     {error&&<p role="alert">{error}</p>}
-    {destination==='Shipped'&&<label>Tracking reference (optional)<input value={tracking} maxLength={100} onChange={e=>setTracking(e.target.value)}/></label>}
-    {destination&&<button className="button" disabled={busy} onClick={()=>advance(destination)}>{labels[destination]}</button>}
+    {o.preview_only&&<>
+      <p>Test fulfilment only. No stock changes or real shipments. Test updates go only to the configured inbox when the buyer email matches.</p>
+      {o.order_events.filter(e=>e.notice).map(e=><p key={e.status}>{e.status} email · {({accepted:'Accepted by Resend',failed:'Failed',sending:'Pending confirmation',skipped:'Skipped'})[e.notice]}</p>)}
+      {canRetry&&<button className="button secondary" disabled={busy} onClick={()=>advance(o.fulfilment,'retry')}>Retry test email</button>}
+      {destination==='Shipped'&&<label>Test courier<input maxLength={60} value={courier} onChange={e=>setCourier(e.target.value)}/></label>}
+    </>}
+    {destination==='Shipped'&&<label>{o.preview_only?'Test tracking number':'Tracking reference (optional)'}<input value={tracking} maxLength={100} onChange={e=>setTracking(e.target.value)}/></label>}
+    {destination&&<button className="button" disabled={busy} onClick={()=>advance(destination)}>{o.preview_only?'Simulate · '+destination:labels[destination]}</button>}
     {['Received','Processing'].includes(o.fulfilment)&&<button className="danger" disabled={busy} onClick={()=>advance('Cancelled')}>Cancel order</button>}
   </div>
 }
