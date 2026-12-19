@@ -60,20 +60,27 @@ const types=[
 ]
 
 export function respond(input,previous={},list=products,code=currency){
-  const raw=input.toLowerCase().trim()
+  const raw=input.toLowerCase().trim().replace(/\bear[ -]rings?\b/g,'earrings')
+  const clarify=()=>({state:{...previous,asked:true},message:'What would you like to see? You can also enter a budget.',choices:['Necklaces','Earrings','Rings','Show all']})
+  if(/^(hi|hello|hey|help|hi hbee|hey hbee|good (morning|afternoon|evening))[!?. ]*$/.test(raw))return clarify()
   // "under 18k" is a price. Only read shorthand as purity before a piece or metal.
-  const purity=[...raw.matchAll(/\b(18|21|22|24)\s*(?:karats?|carats?|kt|k(?=\s+(?:gold|necklaces?|earrings?|rings?|bracelets?|bangles?|anklets?|sets?|chains?|pendants?|jewellery)\b))\b(?:\s+gold(?! bars?))?/g)]
+  const purity=[...raw.matchAll(/\b(18|21|22|24)\s*(?:karats?|carats?|kt|k(?=\s+(?:gold|studs?|hoops?|necklaces?|earrings?|rings?|bracelets?|bangles?|anklets?|sets?|chains?|pendants?|jewellery)\b))\b(?:\s+gold(?! bars?))?/g)]
     .find(m=>!/(?:under|below|budget|maximum|less than|up to|₦|ngn|<)\s*$/.test(raw.slice(0,m.index)))
   const text=purity?(raw.slice(0,purity.index)+raw.slice(purity.index+purity[0].length)).trim():raw
   const state={...previous}
   const handoff = (topic='question')=>({state,topic})
   if(/\b(custom\w*|bespoke|personal\w*|engrav\w*)\b/.test(text)) return handoff('custom')
-  if(/\b(orders?|refund\w*|return\w*|tracking|missing|cancel\w*|damaged|exchange|payment)\b/.test(text)) return handoff('order')
-  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|gold(?! bars?\b)|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
+  if(/\b(my orders?|track (?:an? )?order|order (?:status|number|problem|issue|help|late)|refund\w*|return\w*|tracking|missing|cancel\w*|damaged|exchange|payment)\b/.test(text)) return handoff('order')
+  if(/^(orders?|where is my order)\??$/.test(text))return handoff('order')
+  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|(?:pure|real|solid|genuine) gold|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
 
+  const gold=/\bgold\b(?! bars?\b)/.test(text)
+  if(gold && /is (it|this|that)|made of|genuine|real|solid/.test(text))return handoff()
+  if(gold)state.gold=true
   const request=text.replace(/\b(simple|party) sets?\b/g,'set')
   const purpose=match(purposes,request)
   const style=match(styles,request)
+  const named=list.find(p=>p.name && raw===p.name.toLowerCase())
   const category=types.find(([pattern])=>pattern.test(text))?.[1]
   const keyword=text.replace(/(leg|hand) chains?/g,'').match(/\b(hoop|pendant|coin|wave|link|stud|chain|choker|cuff|stack|drop)s?\b/)?.[1]
   const event=request.match(/\b(wedding|birthday|party)\b/)?.[1]
@@ -86,21 +93,24 @@ export function respond(input,previous={},list=products,code=currency){
   if(limit!==undefined) state.limit=limit
   if(purpose) state.purpose=event==='birthday'&&!/gifts?|presents?/.test(text)?'occasion':purpose
   if(style) state.style=style
-  if(category || keyword){
+  if(category || keyword || named){
+    state.named=named?.name
     state.category=category
     state.keyword=keyword
   }
   if(/\b(watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?)\b/.test(text)) state.category=[]
-  else if(!audience&&!purity&&!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return handoff()
+  else if(!named&&!gold&&!audience&&!purity&&!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return previous.asked?handoff():clarify()
 
   const noMatch = message=>({state,message,items:[]})
   if(state.limit?.invalid) return noMatch(code?
     'I can’t verify a match within that budget. Enter one amount in '+code+' or contact Hbee.':
     'I can’t verify a match within your budget. The shop hasn’t configured prices and currency yet.')
   const matches=list.filter(p=>{
-    if(p.hidden || p.soldOut || p.available===false || p.stock<=0) return false
+    if(p.published===false || p.archived || p.hidden || p.soldOut || p.available===false || p.stock<=0) return false
     if(!p.demo && !(Number.isInteger(p.stock) && p.stock>0)) return false
+    if(state.named && p.name!==state.named)return false
     if(state.category && !state.category.includes(p.category)) return false
+    if(state.gold && !p.purity && !/\bgold\b/i.test(p.name||''))return false
     if(state.keyword && !(p.name+' '+p.description).toLowerCase().includes(state.keyword)) return false
     if(!matchesTags(p,state))return false
     if(!state.limit) return true

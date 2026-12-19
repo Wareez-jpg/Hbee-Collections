@@ -1,7 +1,7 @@
 import {matchReason} from './attributes'
 import React,{useState,useRef,useEffect} from 'react'
 import {Sparkles,ArrowRight,ArrowUp,X,Gift,Sun,PartyPopper,MessageCircle,ChevronRight} from 'lucide-react'
-import {quickOptions,instagram,whatsapp,currency,phone,call} from './shopSettings'
+import {quickOptions,instagramChat,whatsapp,currency,phone,call} from './shopSettings'
 import {respond} from './finder'
 import './finder.css'
 
@@ -15,19 +15,14 @@ function Enquiry({topic,product,back}){
     question:'Could you help me with a jewellery enquiry'
   }
   const [draft,edit]=useState('Hi Hbee! '+messages[topic]+subject+'?')
-  const [feedback,notify]=useState('')
-  async function copy(){
-    try{await navigator.clipboard.writeText(draft);notify('Copied. Paste it into Instagram.')}
-    catch{notify('Select the text above and copy it manually.')}
-  }
   return <div className="enquiry">
     <h3>Contact Hbee</h3>
-    <p>Edit your enquiry, then open a WhatsApp draft or copy it into Instagram. Leave out payment details.</p>
-    <textarea aria-label="Enquiry" rows="4" value={draft} onChange={e=>{edit(e.target.value);notify('')}}/>
-    <button className="button" onClick={copy}>Copy enquiry</button>
-    <div role="status">{feedback}</div>
-    <a href={instagram} target="_blank" rel="noreferrer">Instagram @hbeecollections ↗</a>
-    {whatsapp&&<a href={whatsapp+'?text='+encodeURIComponent(draft)} target="_blank" rel="noreferrer">Open WhatsApp draft ↗</a>}
+    {whatsapp&&<>
+      <label>WhatsApp message<textarea rows="4" value={draft} onChange={e=>edit(e.target.value)}/></label>
+      <p>Review your message before sending. Leave out payment details.</p>
+      <a className="button" href={whatsapp+"?text="+encodeURIComponent(draft.trim())} target="_blank" rel="noreferrer">Chat on WhatsApp ↗</a>
+    </>}
+    <a href={instagramChat} target="_blank" rel="noreferrer">Message Hbee on Instagram ↗</a>
     <a href={call}>Call {phone}</a>
     <button onClick={back}>← Back to finder</button>
   </div>
@@ -46,7 +41,7 @@ export default function Finder({cards,products,product,route}){
     if(!value.trim()) return
     const reply=respond(value,state,products)
     type('')
-    if(reply.topic) return enquire(single,reply.topic)
+    if(reply.topic) return enquire(reply.topic==='order'?null:single,reply.topic)
     setRequests(old=>[...old,label].slice(-3))
     setResult(reply)
   }
@@ -73,10 +68,12 @@ export default function Finder({cards,products,product,route}){
           {result.choices?.map(choice=><button className="choice" key={choice} onClick={()=>ask(choice)}>{choice}</button>)}
           {result.items?.length>0&&cards(result.items.map(p=>({...p,reason:matchReason(p,state)})),enquire)}
           {result.items?.length===0&&<>
-            {state.limit?<button className="choice" onClick={()=>ask('remove budget','Remove budget')}>Remove budget</button>:
+            {state.named?<button className="choice" onClick={()=>ask('show all','Other pieces',{...state,named:null,keyword:null})}>Other pieces</button>:
+              state.purity?<button className="choice" onClick={()=>ask('show all','Any karat',{...state,purity:null})}>Any karat</button>:
+              state.limit?<button className="choice" onClick={()=>ask('remove budget','Remove budget')}>Remove budget</button>:
               state.style?<button className="choice" onClick={()=>ask('any style','Any style',{...state,style:null})}>Any style</button>:
               state.purpose?<button className="choice" onClick={()=>ask('show all','Any occasion',{...state,purpose:null,event:null})}>Any occasion</button>:
-              <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null})}>Any piece</button>}
+              <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null,named:null,gold:null})}>Any piece</button>}
             <p>Try changing one preference or contact Hbee.</p>
           </>}
         </>}

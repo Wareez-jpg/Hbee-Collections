@@ -8,6 +8,8 @@ export function overview(orders,products,now=new Date()){
   week.setDate(today.getDate()-(today.getDay()+6)%7)
   const month=new Date(now.getFullYear(),now.getMonth(),1)
   const periods=[['Today',today],['This week',week],['This month',month]]
+  const previews=orders.filter(o=>o.preview_only && o.fulfilment==='Received')
+  const requested=previews.reduce((sum,o)=>sum+o.order_items.reduce((n,line)=>n+line.quantity,0),0)
   const real=orders.filter(o=>o.payment!=='test')
   const completed=real.filter(o=>o.payment==='paid' && o.fulfilment==='Delivered')
   const sellers=new Map()
@@ -35,7 +37,7 @@ export function overview(orders,products,now=new Date()){
   }
   inventory.value/=100
   return {
-    total:real.length,tests:orders.length-real.length,completed:completed.length,
+    previewCount:previews.length,requested,total:real.length,tests:orders.length-real.length,completed:completed.length,
     revenue:revenue.map(({label,amount})=>({label,amount:amount/100})),missingDate,
     sellers:[...sellers.values()].sort((a,b)=>b.units-a.units||a.name.localeCompare(b.name)).slice(0,5),
     inventory

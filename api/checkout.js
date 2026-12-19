@@ -1,7 +1,5 @@
 import {createHmac,randomUUID} from 'node:crypto'
-import {sendMail,ownerMessage} from '../server/ownerEmail.mjs'
-
-import {sendUnpaidReceipt} from '../server/unpaidReceipt.mjs'
+import {notifyOrder} from '../server/notifyOrder.mjs'
 
 const publicShop='https://hbee-collections.vercel.app'
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
@@ -61,14 +59,10 @@ export default async function checkout(req,res){
     return reject(503,'unavailable')
   }
   if(saved.lease){
+    const result=await notifyOrder(saved,order.buyer.email,{key,to:to.trim(),from:process.env.HBEE_RECEIPT_FROM?.trim()},publicShop)
     try{
-      const message=ownerMessage({...saved,payment:'test'},saved.items,publicShop)
-      const [result]=await Promise.all([
-        sendMail({key,to},message,'hbee/unpaid/'+saved.id),
-        sendUnpaidReceipt(saved,order.buyer.email,{key,to,from:process.env.HBEE_RECEIPT_FROM}).catch(()=>null)
-      ])
       await rpc({action:'alert',attempt:order.attempt,lease:saved.lease,provider:result.id||null})
-    }catch{/* A committed order is still visible in the dashboard. Never log buyer data. */}
+    }catch{console.warn('Hbee email status write failed',saved.reference)}
   }
   return res.status(200).json({reference:saved.reference,subtotal:saved.subtotal})
 }

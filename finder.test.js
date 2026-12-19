@@ -35,3 +35,14 @@ for(const group of collections){
   }
 }
 console.log('PASS: all collection links and unassigned product exclusion')
+
+const hoops={name:'Small Gold Hoop Earrings',category:'Earrings',price:20000,stock:2}
+const rejected=[{...hoops,published:false},{...hoops,archived:true},{...hoops,stock:0}]
+const ask=input=>respond(input,{},[hoops,...rejected])
+assert.deepEqual(ask('Small Gold Hoop Earrings').items,[hoops])
+assert.deepEqual(ask('I want to order gold hoop ear rings under 21k').items,[hoops])
+assert.deepEqual(ask('gold earrings under 20k').items,[])
+assert(ask('hello').choices.includes('Earrings'))
+assert.equal(ask('is this real gold?').topic,'question')
+assert.equal(ask('contact').topic,'question')
+console.log('PASS: gold searches, natural shopping requests and contact')

@@ -314,8 +314,9 @@ function Detail({order:o,back,reload}){
       failed:'Email failed · '+(o.owner_alerts?.failure||'Check Resend logs'),
       skipped:'Skipped · Order cancelled'
     })[o.owner_alerts?.state]||'No email scheduled'}</p>
-    <h3>Customer confirmation</h3>
-    <p>Not sent. An order confirmation requires verified payment.</p>
+    <h3>Customer receipt</h3>
+    {o.preview_only&&<p>Check the receipt result in Vercel logs using this reference. With the test sender, only the configured inbox can receive it.</p>}
+    <p>Payment confirmation requires verified payment.</p>
     {testOrders&&link&&<EmailPreview order={o}/>}
     {error&&<p role="alert">{error}</p>}
     {destination==='Shipped'&&<label>Tracking reference (optional)<input value={tracking} maxLength={100} onChange={e=>setTracking(e.target.value)}/></label>}
@@ -351,7 +352,7 @@ export default function Orders({back,reference}){
   return <div className="orders">
     <div className="row"><button className="inline" onClick={back}><ArrowLeft size={16}/> Products</button>
       <button onClick={()=>reload()}>Refresh</button></div>
-    <small>{mailEnabled?'Test orders · Owner emails enabled':'Test orders · No charges or emails'}</small>
+    <small>{mailEnabled?'Test orders · Check email status inside each order':'Test orders · No charges or emails'}</small>
     {message&&<p role="status">{message}</p>}
     {!data?!message&&<p>Loading…</p>:current?
       <Detail key={current.id+current.fulfilment} order={current} reload={reload} back={list}/>:reference?<section>

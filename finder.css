@@ -35,3 +35,6 @@ body:has(.finder[open]){overflow:hidden}
 .enquiry .button{margin-bottom:10px}
 @media(min-width:540px){.finder{margin:auto;border-radius:22px}}
 
+
+.enquiry a.button{justify-content:center;text-decoration:none}
+.enquiry textarea{margin-top:8px}

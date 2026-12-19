@@ -58,3 +58,24 @@ assert(sent[1].data.from.includes(sender.from))
 await sendUnpaidReceipt(first,'buyer@example.test,other@example.test',sender,transport)
 assert.equal(sent.length,2)
 console.log('PASS: unpaid receipt, restricted test recipient and separate owner link')
+
+const {notifyOrder}=await import('../server/notifyOrder.mjs')
+const logs=[],keys=[]
+const fake=async(url,opts)=>{
+  keys.push(opts.headers['Idempotency-Key'])
+  if(keys.length===1)return {ok:false,status:429}
+  return transport(url,opts)
+}
+const log=(...args)=>logs.push(args.join(' '))
+const result=await notifyOrder(first,sandbox.to,sandbox,'https://example.test',fake,log,async()=>{})
+assert.equal(result.id,'test-id')
+assert.equal(keys.length,3)
+assert.equal(keys[0],keys[2])
+assert.notEqual(keys[0],keys[1])
+assert.match(logs.join(' '),/owner accepted/)
+assert.match(logs.join(' '),/receipt accepted/)
+await notifyOrder(first,'buyer@example.test',sandbox,'https://example.test',async()=>({ok:false,status:403}),log)
+assert.match(logs.slice(2).join(' '),/owner HTTP 403/)
+assert.match(logs.slice(2).join(' '),/receipt test inbox only/)
+assert(!logs.join('').includes('@'))
+console.log('PASS: separate email diagnostics and idempotent retry')

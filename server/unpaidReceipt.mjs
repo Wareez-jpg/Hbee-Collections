@@ -5,11 +5,12 @@ const mailbox=/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
 
 // Only the server's committed unpaid checkout result can supply the lines and totals.
 export async function sendUnpaidReceipt(saved,email,{key,to,from},request=fetch){
-  if(!saved.lease||!saved.id||!/^HB-[A-F0-9]{12}$/.test(saved.reference)||!mailbox.test(email))return
+  if(!saved.lease||!saved.id||!/^HB-[A-F0-9]{12}$/.test(saved.reference))return
+  if(!mailbox.test(email))return {skipped:'invalid address'}
   // Without a verified sending domain, Resend permits only the account inbox.
   if(from){
-    if(!mailbox.test(from)||/@resend\.dev$/i.test(from))return
-  }else if(email.toLowerCase()!==to.toLowerCase())return
+    if(!mailbox.test(from)||/@resend\.dev$/i.test(from))return {skipped:'invalid sender'}
+  }else if(email.toLowerCase()!==to.toLowerCase())return {skipped:'test inbox only'}
 
   const subject='Hbee Collections — Order received · '+saved.reference
   const note='Thank you for choosing Hbee Collections. This preview order is unpaid. No payment was taken, no items were reserved and nothing will be shipped.'
