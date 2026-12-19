@@ -13,9 +13,10 @@ import './orders.css'
 // Only the isolated test server supplies this boolean. Never point test sales at Supabase.
 export const testOrders=import.meta.env.DEV && import.meta.env.VITE_ORDER_TEST===true &&
   ['http://127.0.0.1:5187','http://127.0.0.1:5233'].includes(import.meta.env.VITE_SUPABASE_URL)
-const mailEnabled=testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
+const hosted=import.meta.env.PROD && Boolean(client)
+const mailEnabled=hosted || testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
 // Optional owner-only view for a development database after its migration.
-export const orderAdmin=testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
+export const orderAdmin=hosted || testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
 export const money=value=>priceLabel({price:Number(value)},'NGN')
 const date=value=>new Date(value).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})
 const next={Received:'Processing',Processing:'Shipped',Shipped:'Delivered'}
@@ -26,7 +27,7 @@ export function Checkout(props){
   return <GuestPreview {...props}/>
 }
 
-// This preview never serializes contact information or calls an order endpoint.
+// Only Vercel has the server endpoint. Local catalogue previews stay browser-only.
 function GuestPreview({items,subtotal,finish}){
   const [buyer,review]=useState(null)
   const [busy,wait]=useState(false)
@@ -48,6 +49,18 @@ function GuestPreview({items,subtotal,finish}){
     wait(true)
     fail('')
     try{
+      if(hosted){
+        const attempt=sessionStorage.attempt||crypto.randomUUID()
+        sessionStorage.attempt=attempt
+        const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({attempt,items,buyer}),signal:AbortSignal.timeout(25000)})
+        const result=await response.json()
+        if(!response.ok)return fail(({details:'Check your contact and delivery details.',limit:'Too many attempts. Please wait before trying again.',
+          changed:'Your bag or order details changed. Check your bag before trying again.'})[result.error]||'Unable to confirm. Retry with the same details.')
+        if(!/^HB-[A-F0-9]{12}$/.test(result.reference))throw Error()
+        finish({preview:true,saved:true,reference:result.reference,subtotal:result.subtotal})
+        return
+      }
       const current=await catalogueRows()
       const changed=items.some(i=>{
         const product=current.find(p=>p.id===i.id)
@@ -56,14 +69,14 @@ function GuestPreview({items,subtotal,finish}){
       if(changed)return fail('Price or availability changed. Return to your bag to review it.')
       if(!panel.current)return
       finish({preview:true,reference:'HB-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase(),subtotal})
-    }catch{fail('Could not check availability. Please try again.')}
+    }catch{fail('Unable to confirm. Retry with the same details.')}
     finally{wait(false)}
   }
   return <>
     <form id="guest-details" className="admin guest" hidden={!!buyer} autoComplete="off" onSubmit={checkDetails}>
       <GuestDetails>
-        <label>City or town<input name="city" required maxLength={80}/></label>
-        <label>State or region<input name="region" required maxLength={80}/></label>
+        <label>City or town<input name="city" required maxLength={39}/></label>
+        <label>State or region<input name="region" required maxLength={39}/></label>
       </GuestDetails>
     </form>
     {buyer&&<div className="guest" ref={panel} tabIndex={-1}>
@@ -78,7 +91,7 @@ function GuestPreview({items,subtotal,finish}){
     </div>
     {error&&<p role="alert">{error}</p>}
     {!buyer&&<button className="button" type="submit" form="guest-details">Review order</button>}
-    {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':'Complete preview'}</button>}
+    {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':hosted?'Place unpaid order':'Complete preview'}</button>}
   </>
 }
 
@@ -255,6 +268,7 @@ function Detail({order:o,back,reload}){
   const [link,setLink]=useState('')
   useEffect(()=>{
     let active=true
+    if(o.preview_only)return
     client.rpc('owner_tracking_link',{order_key:o.id}).then(({data})=>{
       if(active&&/^[a-f0-9]{64}$/.test(data))setLink('#track/'+data)
     })
@@ -263,9 +277,9 @@ function Detail({order:o,back,reload}){
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
   const [tracking,setTracking]=useState('')
-  const destination=next[o.fulfilment]
+  const destination=!o.preview_only&&next[o.fulfilment]
   async function advance(status){
-    if(status==='Cancelled'&&!window.confirm('Cancel '+o.reference+' and return its stock? Sold-out pieces will stay hidden until republished.'))return
+    if(status==='Cancelled'&&!window.confirm(o.preview_only?'Cancel this unpaid order? Stock will stay unchanged.':'Cancel '+o.reference+' and return its stock? Sold-out pieces will stay hidden until republished.'))return
     wait(true)
     try{
       checked(await client.rpc('advance_order',{order_key:o.id,expected:o.fulfilment,destination:status,tracking_code:tracking}))
@@ -277,13 +291,13 @@ function Detail({order:o,back,reload}){
     <button className="inline orderBack" onClick={back}><ArrowLeft size={16}/> All orders</button>
     <h2>{o.reference}</h2>
     <small>{date(o.created_at)}</small>
-    <div className="orderStats"><div>Payment<strong>Test · no charge</strong></div><div>Delivery<strong>{o.fulfilment}</strong></div></div>
+    <div className="orderStats"><div>Payment<strong>{o.preview_only?'Unpaid':'Test · no charge'}</strong></div><div>Delivery<strong>{o.fulfilment}</strong></div></div>
     <h3>Items</h3>
     {o.order_items.map(i=><div className="lineItem" key={i.product_id}>
       <span>{i.name}<small>{i.quantity} × {money(i.unit_price)}</small></span>
       <strong>{money(i.quantity*i.unit_price)}</strong>
     </div>)}
-    <Totals subtotal={o.subtotal} fee={o.delivery_fee}/>
+    {o.preview_only?<p>Subtotal {money(o.subtotal)} · Delivery to be confirmed. No stock reserved. Do not ship.</p>:<Totals subtotal={o.subtotal} fee={o.delivery_fee}/>}
     <h3>Deliver to</h3>
     <p>{o.customer}<br/>{o.phone}<br/>{o.email}</p>
     <p>{o.address}<br/>{o.area}</p>
@@ -321,7 +335,7 @@ export default function Orders({back,reference}){
   useEffect(()=>{
     let active=true
     Promise.all([
-      client.from('orders').select('*,order_items(*),order_events(*)').order('created_at',{ascending:false}).then(checked),
+      client.from('orders').select(hosted?'*,order_items(*),order_events(*),owner_alerts(state,failure)':'*,order_items(*),order_events(*)').order('created_at',{ascending:false}).then(checked),
       client.from('delivery_areas').select('*').order('name').then(checked),
       client.from('products').select('id,name,published,stock,price,demo,archived').then(checked)
     ]).then(([orders,zones,products])=>{
@@ -366,7 +380,7 @@ export default function Orders({back,reference}){
         {!matches.length&&<p>{orders.length?'No matching orders.':'No orders yet. Complete a test checkout to see it here.'}</p>}
         {matches.map(o=><button key={o.id} className="orderRow" onClick={()=>{location.hash='admin/orders/'+o.reference}}>
           <span><strong>{o.reference}</strong><small>{o.customer}</small><small>{date(o.created_at)}</small></span>
-          <span>{money(o.total)}<small>{o.fulfilment}</small></span><ChevronRight size={16}/>
+          <span>{money(o.total)}<small>{o.preview_only?'Unpaid · ':''}{o.fulfilment}</small></span><ChevronRight size={16}/>
         </button>)}
       </>}
     </>}

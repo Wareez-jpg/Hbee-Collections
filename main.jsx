@@ -110,7 +110,7 @@ function App(){
   })
   function finishOrder(receipt){
     if(receipt.preview){
-      const summary={reference:receipt.reference,subtotal:receipt.subtotal,
+      const summary={saved:receipt.saved,reference:receipt.reference,subtotal:receipt.subtotal,
         lines:items.map(i=>({...i,name:findProduct(i.id).name}))}
       setPreview(summary)
       try{sessionStorage.setItem('hbee-preview-receipt',JSON.stringify(summary))}catch{/* In-memory receipt still works. */}
@@ -142,8 +142,8 @@ function App(){
   if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/><ThemeSwitch/></header><ProductAdmin route={route}/></>
   function content(){
     if(page==='receipt'&&preview&&preview.reference===id)return <section className="wrap narrow">
-      <h2>Checkout preview complete</h2>
-      <p className="checkoutNotice">No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.</p>
+      <h2>{preview.saved?'Order received':'Checkout preview complete'}</h2>
+      <p className="checkoutNotice">{preview.saved?'Unpaid preview order saved. No payment was taken and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.'}</p>
       <p>Reference · <strong>{preview.reference}</strong></p>
       {preview.lines.map(line=><p className="row" key={line.id}>{line.name} × {line.qty}<strong>{money(line.price*line.qty)}</strong></p>)}
       <p className="row">Subtotal <strong>{money(preview.subtotal)}</strong></p>

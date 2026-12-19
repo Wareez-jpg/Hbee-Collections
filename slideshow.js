@@ -12,7 +12,7 @@ export const gallery=client?.storage.from('hero-photos')
 
 export async function readShow(){
   const row=checked(await client.from('homepage').select('*').eq('id',1).single())
-  return {...row,slides:visibleSlides(row.slides,import.meta.env.DEV)}
+  return {...row,slides:visibleSlides(row.slides,true)}
 }
 
 export async function saveShow(previous,entries){

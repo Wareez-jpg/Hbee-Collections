@@ -1,6 +1,14 @@
+# Hosted unpaid checkout
+
+Vercel Preview (stage3/orders) and Production use Hbee-dev. Keep Vercel authentication enabled. Use fictional buyer details. No payments, reservations, customer mail or shipping. The owner receives a Resend alert linked to /#admin/orders/<reference>. Sign in with an approved Supabase account and refresh Orders to see new records.
+
+Server-only Vercel secrets are HBEE_CHECKOUT_SECRET, RESEND_API_KEY and HBEE_ORDER_EMAIL. Never prefix these with VITE_. Only VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are browser settings. Apply the orders, owner_alerts and preview_checkout migrations in order after product setup. Provision the SHA-256 digest of the random server secret in hbee_checkout.settings separately. GET /api/checkout checks configuration and rejects an empty bag internally without sending mail. This does not verify inbox delivery.
+
+The hosted preview does not use tests/place-order.sql. Delivery remains unquoted. Existing preview orders cannot ship. The dashboard shows Resend acceptance or failure separately from the order. If a notification fails, check the order and Resend logs before retrying. There is no automatic background mail worker on Vercel.
+
 # Stage 3 on your PC
 
-Use `npm run dev` for the [shared catalogue](http://127.0.0.1:5195/). Sign in at /#admin with your Supabase account. Checkout previews guest details, reviews the bag against current stock and prices, then keeps a receipt in this tab only. Contact details stay in memory. No order is submitted, stock reserved, email sent or payment taken. Use fictional details. The original starter slideshow is available locally until the owner replaces it.
+Use `npm run dev` for the [shared catalogue](http://127.0.0.1:5195/). Sign in at /#admin with your Supabase account. Checkout previews guest details, reviews the bag against current stock and prices, then keeps a receipt in this tab only. Contact details stay in memory. No order is submitted, stock reserved, email sent or payment taken. Use fictional details. The original starter slideshow is available until the owner replaces it.
 
 ## Isolated practice orders
 

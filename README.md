@@ -1,4 +1,8 @@
-# Stage 3 local development
+# Stage 3
+
+On Vercel, unpaid preview orders are saved to Hbee-dev and alert the owner via Resend. See [hosted and local setup](STAGE3.md). No payments or shipping.
+
+## Local development
 
 Run `npm run dev` for the [shop](http://127.0.0.1:5195/) and [admin](http://127.0.0.1:5195/#admin). This uses the Supabase project in .env.local. Admin changes affect that shared catalogue. Bags stay in the browser and guest checkout previews produce a tab-only receipt without sending orders or taking payment.
 

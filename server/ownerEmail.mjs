@@ -21,16 +21,17 @@ const escapeHtml=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&l
   .replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 
 // Keep customer contact and address details in the protected dashboard.
-export function ownerMessage(order,items){
+export function ownerMessage(order,items,shop){
   if(order.payment!=='test'||!items.length||!/^HB-[A-F0-9]{12}$/.test(order.reference))
     throw Error('Expected a test order with items.')
   const lines=items.map(i=>[i.name+' × '+i.quantity,format.format(i.unit_price*i.quantity)])
-  lines.push(['Subtotal',format.format(order.subtotal)],['Delivery',format.format(order.delivery_fee)],['Total',format.format(order.total)])
-  const subject='[TEST] Hbee Collections — New order '+order.reference
-  const note='Test order only. No payment was taken. Do not ship.'
+  if(shop)lines.push(['Subtotal',format.format(order.subtotal)],['Delivery','To be confirmed'])
+  else lines.push(['Subtotal',format.format(order.subtotal)],['Delivery',format.format(order.delivery_fee)],['Total',format.format(order.total)])
+  const subject=shop?'Hbee Collections — Unpaid order '+order.reference:'[TEST] Hbee Collections — New order '+order.reference
+  const note=shop?'Unpaid preview order. No payment taken or stock reserved. Do not ship.':'Test order only. No payment was taken. Do not ship.'
   // Test orders exist only in this loopback dashboard. Never trust a URL from checkout.
-  const url='http://127.0.0.1:5232/#admin/orders/'+order.reference
-  const help='Open on the test PC while the server is running. Owner sign-in required.'
+  const url=(shop||'http://127.0.0.1:5232')+'/#admin/orders/'+order.reference
+  const help=shop?'Sign in to the owner dashboard for the delivery details.':'Open on the test PC while the server is running. Owner sign-in required.'
   const text=[subject,note,...lines.map(row=>row.join('  ')), 'View order details: '+url,help].join('\n')
   const rows=lines.map(([label,value])=>
     '<tr><td style="padding:10px 0">'+escapeHtml(label)+'</td><td align="right">'+escapeHtml(value)+'</td></tr>').join('')
