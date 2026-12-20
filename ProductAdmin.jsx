@@ -6,6 +6,7 @@ import {canPractise,practising,switchPractice} from './practice'
 import {tagGroups,purities} from './attributes'
 import AdminWelcome from './AdminWelcome'
 import Orders,{orderAdmin} from './Orders'
+import BusinessSettings from './BusinessSettings'
 import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
@@ -109,7 +110,7 @@ function Editor({item,finish,attributes}){
       {item.product_code&&<small>{item.product_code}</small>}
       <div className="angleList">{item.angle_paths?.map(path=><Thumbnail key={path} path={path}/>)}</div>
       <label>Product name<input name="name" required maxLength={100} defaultValue={item.name}/></label>
-      <label>Collection<select value={group} onChange={e=>{setGroup(e.target.value);setSize({})}}>
+      <label>Collection<select value={group} onChange={e=>{setGroup(e.target.value);setSize({...size,category:''})}}>
         <option value="">Unconfirmed · Shop All only</option>
         {collections.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}
       </select></label>
@@ -126,10 +127,10 @@ function Editor({item,finish,attributes}){
           {choices.map(tag=><label key={tag}><input name="tag" type="checkbox" value={tag}
             defaultChecked={item.finder_tags?.includes(tag)}/>{tag==='gift'?'Suitable as a gift':tag==='occasion'?'Special occasions':tag}</label>)}
         </div>)}
-        <label>Confirmed gold purity<select name="purity" key={group} defaultValue={item.collection===group?item.purity:''}>
+        {group!=='silver'&&<label>Confirmed gold purity<select name="purity" key={group} defaultValue={item.collection===group?item.purity:''}>
           <option value="">Unconfirmed</option>
           {purities[group]?.map(k=><option key={k}>{k}</option>)}
-        </select></label>
+        </select></label>}
         {!group&&<small>Choose a collection to specify purity.</small>}
       </details>}
       <label>Description<textarea rows="3" name="description" maxLength={1500} defaultValue={item.description}/></label>
@@ -240,9 +241,10 @@ export default function ProductAdmin({route}){
       status==='checking'?<p>Checking access…</p>:
       status==='denied'?<p>Admin approval required. Check your account or database setup.</p>:
       status==='approved'?<>
-        {orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+        {route==='admin/settings'?<BusinessSettings/>:orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
           <AdminWelcome key={user.id} user={user}/>
           {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
+          <button className="galleryLink" onClick={()=>{location.hash='admin/settings'}}>Business settings <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
           {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>
             {practising?'Exit practice catalogue':'Open practice catalogue'} <ChevronRight size={18}/>

@@ -56,3 +56,22 @@ Edit quickOptions in shopSettings.js to change the button labels. Keep the inten
 In catalogue.js, add approved styles (simple, bold, elegant), for (gift, everyday, occasion) and a short reason to each piece. Use a numeric price in major currency units and a positive integer stock for real recommendations. The preview lets customers explore labelled demos without inventory. Unknown prices never pass a budget. Setting a price does not enable live checkout.
 
 finder.js handles matching and budget comparisons locally. It recognises common phrases and a single numeric maximum. Unsupported details should go to Hbee. Finder.jsx handles the dialog and editable draft, finder.css controls its appearance and main.jsx supplies the shared cards. Run node finder.test.js for checks using temporary test values. No AI key or chat database is needed.
+
+## Stage 6A — Business settings and silver
+
+Use the approved admin dashboard → Business settings (#admin/settings). The public
+shop reads the name, tagline, about text, telephone, WhatsApp, Instagram, public
+email, opening hours and location. Keep private details out of this form. The
+dashboard threshold controls low-stock displays only. The practice email worker
+keeps its separate test threshold. Order email routing and payments are unchanged.
+
+For isolated testing run node tests/local.mjs --orders --sample --ephemeral.
+Use the practice credentials in STAGE3.md. Changes in this mode last until exit.
+
+For hosted rollout, apply supabase/migrations/20261220000100_business_settings.sql
+once after the existing migrations, before deploying the updated app. It seeds
+the existing contact details and a gold and silver tagline, and extends the
+product category constraint without reassigning any products. Until then the
+storefront uses defaults and the settings editor cannot save. Verify the admin
+save and signed-out contact links on a preview. Check #shop/silver and the
+product and bulk editors. Silver has no gold karat field or assumed fineness.

@@ -1,13 +1,15 @@
 import {matchReason} from './attributes'
 import React,{useState,useRef,useEffect} from 'react'
 import {Sparkles,ArrowRight,ArrowUp,X,Gift,Sun,PartyPopper,MessageCircle,ChevronRight} from 'lucide-react'
-import {quickOptions,instagramChat,whatsapp,currency,phone,call} from './shopSettings'
+import {quickOptions,currency} from './shopSettings'
 import {respond} from './finder'
 import './finder.css'
 
 const icons={gift:Gift,everyday:Sun,occasion:PartyPopper,contact:MessageCircle}
 
+import {useBusiness} from './BusinessSettings'
 function Enquiry({topic,product,back}){
+  const {instagramChat,whatsapp,phone,call}=useBusiness()
   const subject=product?' about '+product.name:''
   const messages={
     order:'Could you help me with my order',
@@ -73,7 +75,7 @@ export default function Finder({cards,products,product,route}){
               state.limit?<button className="choice" onClick={()=>ask('remove budget','Remove budget')}>Remove budget</button>:
               state.style?<button className="choice" onClick={()=>ask('any style','Any style',{...state,style:null})}>Any style</button>:
               state.purpose?<button className="choice" onClick={()=>ask('show all','Any occasion',{...state,purpose:null,event:null})}>Any occasion</button>:
-              <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null,named:null,gold:null})}>Any piece</button>}
+              <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null,named:null,gold:null,silver:null})}>Any piece</button>}
             <p>Try changing one preference or contact Hbee.</p>
           </>}
         </>}

@@ -143,6 +143,17 @@ async function handle(req,res){
       }else throw Error()
       return send(null)
     }
+    if(path==='/rest/v1/business_settings'){
+      if(method==='GET')return send((await query('select * from business_settings'))[0])
+      if(method!=='PATCH')throw Error()
+      const p=JSON.parse(body)
+      const [saved]=await query(`update business_settings set name=$1,caption=$2,description=$3,
+        phone=$4,chat=$5,handle=$6,email=$7,hours=$8,location=$9,threshold=$10,revision=$11
+        where revision=$12 returning *`,[p.name,p.caption,p.description,p.phone,p.chat,p.handle,
+        p.email,p.hours,p.location,p.threshold,p.revision,url.searchParams.get('revision').slice(3)])
+      if(!saved)throw Error()
+      return send(saved)
+    }
     if(path==='/rest/v1/homepage'){
       if(method==='GET')return send((await query('select * from homepage'))[0])
       if(method!=='PATCH')throw Error()

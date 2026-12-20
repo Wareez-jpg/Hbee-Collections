@@ -31,6 +31,7 @@ export default function ShopMenu({open,close}){
         {group.title}<ChevronDown size={16}/>
       </button>
       {expanded===group.id && <div className="menuItems">
+        <a href={'#shop/'+group.id} onClick={choose}>View all {group.title}</a>
         {group.categories.map(c=><a key={c} href={shopLink(c,group)} onClick={choose}>{c}</a>)}
       </div>}
     </div>)}

@@ -47,9 +47,9 @@ function Card({row:d,rows,index,update,remove,merge,split}){
           <label>Category<select value={d.category} onChange={e=>change({category:e.target.value,weight_g:'',weight_basis:'',length_value:'',length_unit:''})}>
             <option value="">Choose</option>{categoriesFor(d.collection).map(c=><option key={c}>{c}</option>)}
           </select></label>
-          <label>Gold purity<select value={d.purity} onChange={e=>change({purity:e.target.value})}>
+          {d.collection!=='silver'&&<label>Gold purity<select value={d.purity} onChange={e=>change({purity:e.target.value})}>
             <option value="">Unconfirmed</option>{purities[d.collection]?.map(k=><option value={k} key={k}>{k.toUpperCase()}</option>)}
-          </select></label>
+          </select></label>}
         </div>
         <Measurements value={d} change={change}/>
         {d.warnings.length>0&&<small>{d.warnings.join(' ')}</small>}

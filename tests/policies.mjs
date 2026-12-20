@@ -25,6 +25,14 @@ assert.equal((await asUser(admin,dropSlide,[file])).length,1)
 console.log('PASS: slideshow permissions, publication, ordering and unused photo cleanup')
 const upload="insert into storage.objects values ('product-photos',$1)"
 await asUser(admin,upload,[file])
+const [settings]=await asUser(null,'select * from business_settings')
+const editSettings="update business_settings set threshold=5, revision=gen_random_uuid() where revision=$1 returning *"
+await assert.rejects(asUser(null,editSettings,[settings.revision]),{code:'42501'})
+assert.deepEqual(await asUser(other,editSettings,[settings.revision]),[])
+assert.equal((await asUser(admin,editSettings,[settings.revision]))[0].threshold,5)
+assert.deepEqual(await asUser(admin,editSettings,[settings.revision]),[])
+await assert.rejects(asUser(admin,"update business_settings set handle='../wrong'"),{code:'23514'})
+console.log('PASS: public settings read, admin-only saves, validation and stale edit protection')
 const [draft]=await asUser(admin,"insert into public.products(name,category,photo_path,stock) values ('Test pendant','Necklaces',$1,2) returning *",[file])
 const {collections}=await import('../collections.js')
 for(const group of collections){
@@ -33,6 +41,7 @@ for(const group of collections){
   }
 }
 await assert.rejects(asUser(admin,"update products set collection='24k',category='Rings' where id=$1",[draft.id]),{code:'23514'})
+await assert.rejects(asUser(admin,"update products set collection='silver',category='Rings',purity='18k' where id=$1",[draft.id]),{code:'23514'})
 await asUser(admin,"update products set collection='',category='Necklaces' where id=$1",[draft.id])
 console.log('PASS: collection categories and invalid combinations')
 const read='select * from public.products where id=$1'

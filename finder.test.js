@@ -37,6 +37,12 @@ for(const group of collections){
 console.log('PASS: all collection links and unassigned product exclusion')
 
 const hoops={name:'Small Gold Hoop Earrings',category:'Earrings',price:20000,stock:2}
+const silver={...hoops,name:'Pearl hoops',collection:'silver'}
+const assortment=[hoops,silver]
+const silverResult=respond('silver earrings under 25k',{},assortment,'NGN')
+assert.deepEqual(silverResult.items,[silver])
+assert.deepEqual(respond('gold',silverResult.state,assortment,'NGN').items,[hoops])
+assert.equal(respond('is this sterling silver?',{},assortment).topic,'question')
 const rejected=[{...hoops,published:false},{...hoops,archived:true},{...hoops,stock:0}]
 const ask=input=>respond(input,{},[hoops,...rejected])
 assert.deepEqual(ask('Small Gold Hoop Earrings').items,[hoops])

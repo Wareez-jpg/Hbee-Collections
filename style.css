@@ -113,8 +113,11 @@ header,footer{background:var(--black);color:var(--paper)}
 header .icon,.brand{color:var(--gold)}
 .brand{display:flex;flex-direction:column;align-items:center;gap:3px}
 .brand img{width:168px;height:auto;display:block}
-.brand span{font:italic 15px/1.25 var(--display);text-align:center;color:#f7dfaa}
+.brand span{overflow-wrap:anywhere;max-width:360px;font:italic 15px/1.25 var(--display);text-align:center;color:#f7dfaa}
 footer{justify-content:center;gap:24px}
+.businessInfo,.support{overflow-wrap:anywhere;max-width:100%;text-align:center}
+.businessInfo{width:min(320px,100%);white-space:pre-line}
+.businessInfo p{margin:6px 0;line-height:1.5}
 .support{display:flex;align-items:center;justify-content:center;gap:0 20px;flex-wrap:wrap}
 .support a{display:flex;align-items:center;min-height:44px}
 nav a{letter-spacing:.025em}
@@ -180,7 +183,7 @@ header nav{font-size:14px}
 }
 @media(min-width:900px) and (max-width:1099px){
   header{padding-inline:2%}
-  header .brand span{font-size:12px}
+  header .brand span{font-size:12px;max-width:180px}
   header .tools{gap:0}
 }
 .category span{max-width:calc(100% - 18px);overflow-wrap:anywhere}
@@ -223,7 +226,7 @@ header .tools .themeSwitch{position:static;width:clamp(36px,11vw,44px)}
 .step button{min-width:40px}
 .step .remove{padding:0 6px}
 @media(min-width:760px){
-  .ranges{grid-template-columns:repeat(3,minmax(0,1fr));gap:4%}
+  .ranges{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 4%}
   .ranges>div:only-child{grid-column:1/-1}
 }
 

@@ -3,7 +3,7 @@ import Customers from './Customers'
 import {isPlaceholder,canAddToBag} from './storefront'
 import BusinessOverview from './BusinessOverview'
 import {deliveryChoices} from './storefront'
-import {whatsapp,instagram} from './shopSettings'
+import {useBusiness} from './BusinessSettings'
 import React,{useState,useEffect} from 'react'
 import {ChevronRight,ArrowLeft} from 'lucide-react'
 import {client,checked,catalogueRows} from './productStore'
@@ -108,6 +108,7 @@ function GuestDetails({children}){
 }
 
 function PracticeCheckout({items,subtotal,finish}){
+  const {whatsapp,instagram}=useBusiness()
   const [zones,setZones]=useState(null)
   const [area,select]=useState('')
   const [busy,wait]=useState(false)
@@ -243,7 +244,7 @@ function LocalInbox({orders,low}){
   return <section className="localInbox">
     <h2>Local inbox</h2>
     <details><summary>Low stock · {low.length} active alerts</summary>
-      <small>Owner preview · Published pieces with one or two left. Restocking above two clears an alert.</small>
+      <small>Owner preview · Published pieces at or below your dashboard warning level.</small>
       {low.map(p=><div className="lineItem" key={p.id}><span>{p.name}</span><strong>{p.stock} left</strong></div>)}
     </details>
     <p>Shipping, delivery and cancellation messages appear here when you change an order. No customer email is sent.</p>
@@ -350,6 +351,7 @@ function Detail({order:o,back,reload}){
 }
 
 export default function Orders({back,reference}){
+  const {threshold}=useBusiness()
   const [tab,setTab]=useState('Orders')
   const [data,setData]=useState(null)
   const [revision,refresh]=useState(0)
@@ -364,10 +366,10 @@ export default function Orders({back,reference}){
       client.from('delivery_areas').select('*').order('name').then(checked),
       client.from('products').select('id,name,published,stock,price,demo,archived').then(checked)
     ]).then(([orders,zones,products])=>{
-      if(active)setData({orders,zones,products,low:products.filter(p=>p.published&&!p.archived&&!p.demo&&!isPlaceholder(p.name)&&p.stock>0&&p.stock<=2)})
+      if(active)setData({orders,zones,products,low:products.filter(p=>p.published&&!p.archived&&!p.demo&&!isPlaceholder(p.name)&&p.stock>0&&p.stock<=threshold)})
     }).catch(()=>{if(active)show('Unable to load orders. Check database setup and refresh.')})
     return ()=>{active=false}
-  },[revision])
+  },[revision,threshold])
   const {orders=[],zones=[],products=[],low=[]}=data||{}
   const current=orders.find(o=>o.reference===reference)
   function list(){location.hash='admin/orders';show('')}
@@ -397,7 +399,7 @@ export default function Orders({back,reference}){
           <div>New orders<strong>{orders.filter(o=>o.fulfilment==='Received').length}</strong></div>
           <div>Test value · active<strong>{money(orders.filter(o=>!['Cancelled','Delivered'].includes(o.fulfilment)).reduce((v,o)=>v+Number(o.total),0))}</strong></div>
         </div>
-        <details><summary>Low stock · {low.length} with one or two left</summary>
+        <details><summary>Low stock · {low.length} with {threshold} or fewer left</summary>
           {low.map(p=><p key={p.id}>{p.name} · {p.stock} left</p>)}</details>
         <label>Find an order<input type="search" placeholder="Reference or customer" value={query} onChange={e=>search(e.target.value)}/></label>
         <div className="stockFilters">{['All','Received','Processing','Shipped','Delivered','Cancelled'].map(f=>

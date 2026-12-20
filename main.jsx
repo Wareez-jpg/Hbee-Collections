@@ -13,7 +13,7 @@ import ProductAdmin from './ProductAdmin'
 import {useCatalogue,usePhoto} from './productStore'
 import Finder from './Finder.jsx'
 import {priceLabel} from './finder.js'
-import {instagram,whatsapp,phone,call,caption} from './shopSettings'
+import {BusinessProvider,useBusiness} from './BusinessSettings'
 
 function ProductPhotos({piece}){
   const [index,show]=useState(0)
@@ -34,6 +34,7 @@ function Photo({product:p}) {
 }
 
 function CollectionGuide({group,category}){
+  const {whatsapp,instagram}=useBusiness()
   const groups=group?[group]:collections
   return <section className="collectionGuide">
     {!category&&<div className="ranges">{groups.map(g=><div key={g.id}>
@@ -46,8 +47,9 @@ function CollectionGuide({group,category}){
 }
 
 function Brand(){
-  return <a className="brand" href="#" aria-label="Hbee Collections home">
-    <img src="/hbee-wordmark.svg" width="560" height="380" alt="Hbee Collections"/>
+  const {caption,name}=useBusiness()
+  return <a className="brand" href="#" aria-label={name+" home"}>
+    <img src="/hbee-wordmark.svg" width="560" height="380" alt={name}/>
     <span>{caption}</span>
   </a>
 }
@@ -72,6 +74,7 @@ function ThemeSwitch(){
 }
 
 function App(){
+  const {instagram,handle,whatsapp,phone,call,email,hours,locationText,name,description}=useBusiness()
   const [route,go] = useState(location.hash.slice(1))
   const [page,id] = route.split('/')
   const {products,loading,error:catalogueError}=useCatalogue([],route)
@@ -180,9 +183,9 @@ function App(){
       const list=products.filter(p=>matches(p) &&
         [p.name,p.category,p.description,groupFor(p.collection)?.title].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
       return <section className="wrap" key={route}>
-        {group && <small>{group.title}</small>}<h2>{category||'Shop All'}</h2>
+        {group && category && <small>{group.title}</small>}<h2>{category||group?.title||'Shop All'}</h2>
         <label className="search"><Search/><input type="search" placeholder="Search jewellery" aria-label="Search jewellery" autoFocus={page==='search'} value={query} onChange={e=>search(e.target.value)}/></label>
-        <div className="filters">{['',...(group?.categories||categories)].map(c=><a className={(category||'')===c?'selected':''} key={c} href={c?shopLink(c,group):'#shop'}>{c||'All'}</a>)}</div>
+        <div className="filters">{['',...(group?.categories||categories)].map(c=><a className={(category||'')===c?'selected':''} key={c} href={c?shopLink(c,group):group?'#shop/'+group.id:'#shop'}>{c||'All'}</a>)}</div>
         {list.length?cards(list):<><p>{query?'No pieces match your search.':'No pieces are available here right now.'}</p><a className="inline" href="#shop" onClick={()=>search('')}>Explore all collections →</a></>}
       </section>
     }
@@ -241,12 +244,19 @@ function App(){
     <main className={!page?"home":undefined}>{!page&&<Hero hasProducts={products.length>0}/> }{content()}</main>
     <footer>
       <Brand/>
+      <div className="businessInfo">
+        <strong>{name}</strong>
+        {description&&<p>{description}</p>}
+        {locationText&&<p>{locationText}</p>}
+        {hours&&<p>{hours}</p>}
+      </div>
       <div className="support">
-        <a href={instagram} target="_blank" rel="noreferrer">@hbeecollections ↗</a>
+        {email&&<a href={'mailto:'+email}>{email}</a>}
+        <a href={instagram} target="_blank" rel="noreferrer">@{handle} ↗</a>
         {whatsapp&&<a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp ↗</a>}
         <a href={call}>Call {phone}</a>
       </div>
     </footer>
   </>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+createRoot(document.getElementById('root')).render(<BusinessProvider><App/></BusinessProvider>)

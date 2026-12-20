@@ -2,7 +2,7 @@ import {isPlaceholder} from './storefront'
 import React,{useState,useEffect} from 'react'
 import {Check,Package,Truck,RefreshCw} from 'lucide-react'
 import {client,checked} from './productStore'
-import {whatsapp,instagram} from './shopSettings'
+import {useBusiness} from './BusinessSettings'
 import {money} from './Orders'
 import './tracking.css'
 
@@ -14,6 +14,7 @@ const stages=['Received','Processing','Shipped','Delivered']
 const when=at=>new Date(at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})
 
 export default function Tracking({token}){
+  const {whatsapp,instagram}=useBusiness()
   const [order,setOrder]=useState()
   const [error,setError]=useState(false)
   const [notice,notify]=useState('')

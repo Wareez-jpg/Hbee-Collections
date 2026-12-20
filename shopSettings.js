@@ -12,4 +12,4 @@ export const quickOptions = [
   {label:'Something for an occasion', intent:'occasion'},
   {label:'Contact Hbee', intent:'contact'}
 ]
-export const caption = 'Hub of affordable luxury pure gold jewellery'
+export const caption = 'Hub of affordable luxury gold and silver jewellery'

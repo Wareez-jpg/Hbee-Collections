@@ -72,10 +72,14 @@ export function respond(input,previous={},list=products,code=currency){
   if(/\b(custom\w*|bespoke|personal\w*|engrav\w*)\b/.test(text)) return handoff('custom')
   if(/\b(my orders?|track (?:an? )?order|order (?:status|number|problem|issue|help|late)|refund\w*|return\w*|tracking|missing|cancel\w*|damaged|exchange|payment)\b/.test(text)) return handoff('order')
   if(/^(orders?|where is my order)\??$/.test(text))return handoff('order')
-  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|(?:pure|real|solid|genuine) gold|silver|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
+  if(/contact|human|whatsapp|instagram|deliver|shipping|arrive|allerg|skin|hypo|purity|karat|carat|(?:pure|real|solid|genuine) gold|platinum|nickel|diamond|waterproof|tarnish|stock|authentic|material|metal|size|pearl|gemstone/.test(text)) return handoff()
 
   const gold=/\bgold\b(?! bars?\b)/.test(text)
-  if(gold && /is (it|this|that)|made of|genuine|real|solid/.test(text))return handoff()
+  const silver=/\bsilver\b/.test(text)
+  if(silver && (purity || /gold|sterling|925|plated|pure/.test(text)))return handoff()
+  if((gold||silver) && /is (it|this|that)|made of|genuine|real|solid/.test(text))return handoff()
+  if(silver){state.silver=true;delete state.gold;delete state.purity}
+  if(gold||purity||/\bgold bars?\b/.test(text))delete state.silver
   if(gold)state.gold=true
   const request=text.replace(/\b(simple|party) sets?\b/g,'set')
   const purpose=match(purposes,request)
@@ -99,7 +103,7 @@ export function respond(input,previous={},list=products,code=currency){
     state.keyword=keyword
   }
   if(/\b(watches|watch|brooch\w*|tiaras?|nose rings?|toe rings?|hair clips?)\b/.test(text)) state.category=[]
-  else if(!named&&!gold&&!audience&&!purity&&!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return previous.asked?handoff():clarify()
+  else if(!named&&!silver&&!gold&&!audience&&!purity&&!purpose&&!style&&!category&&!keyword&&limit===undefined&&!/any style|show all|surprise me|jewellery|jewelry/.test(text)) return previous.asked?handoff():clarify()
 
   const noMatch = message=>({state,message,items:[]})
   if(state.limit?.invalid) return noMatch(code?
@@ -110,7 +114,9 @@ export function respond(input,previous={},list=products,code=currency){
     if(!p.demo && !(Number.isInteger(p.stock) && p.stock>0)) return false
     if(state.named && p.name!==state.named)return false
     if(state.category && !state.category.includes(p.category)) return false
-    if(state.gold && !p.purity && !/\bgold\b/i.test(p.name||''))return false
+    if(state.silver && p.collection!=='silver')return false
+    if(state.gold && p.collection==='silver')return false
+    if(state.gold && !p.collection && !p.purity && !/\bgold\b/i.test(p.name||''))return false
     if(state.keyword && !(p.name+' '+p.description).toLowerCase().includes(state.keyword)) return false
     if(!matchesTags(p,state))return false
     if(!state.limit) return true

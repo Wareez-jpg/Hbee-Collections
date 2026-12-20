@@ -15,6 +15,8 @@ const piece={id:'a',name:'Ring',stock:2,price:'12.56'}
 const products=[piece,{...piece,stock:3,price:null},{...piece,archived:true},
   {...piece,demo:true},{...piece,name:'Test necklace'},{...piece,stock:0}]
 const report=overview(orders,products,now)
+assert.equal(overview(orders,products,now,3).inventory.low.length,2)
+assert.equal(overview(orders,products,now,1).inventory.low.length,0)
 assert.equal(report.total,8)
 assert.equal(report.completed,5)
 assert.equal(report.tests,1)

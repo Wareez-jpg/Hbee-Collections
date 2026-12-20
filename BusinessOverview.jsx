@@ -1,8 +1,10 @@
 import React from 'react'
+import {useBusiness} from './BusinessSettings'
 import {overview} from './business'
 
 export default function BusinessOverview({orders,products,money}){
-  const {previewCount,requested,total,tests,completed,revenue,missingDate,sellers,inventory}=overview(orders,products)
+  const {threshold}=useBusiness()
+  const {previewCount,requested,total,tests,completed,revenue,missingDate,sellers,inventory}=overview(orders,products,new Date(),threshold)
   return <section className="business">
     <h2>Business overview</h2>
     <div className="orderStats">
@@ -25,7 +27,7 @@ export default function BusinessOverview({orders,products,money}){
     </div>
     <small>Includes drafts at listed prices. Archived and practice pieces are excluded.</small>
     {inventory.unpriced>0&&<p>{inventory.unpriced} unpriced {inventory.unpriced===1?'piece is':'pieces are'} excluded from the value.</p>}
-    <details><summary>Low stock · {inventory.low.length} with one or two left</summary>
+    <details><summary>Low stock · {inventory.low.length} with {threshold} or fewer left</summary>
       {inventory.low.map(p=><div className="lineItem" key={p.id}><span>{p.name}</span><strong>{p.stock} left</strong></div>)}
     </details>
   </section>

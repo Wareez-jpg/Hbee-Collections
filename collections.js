@@ -1,13 +1,14 @@
 // Only assign a collection when the owner has confirmed it.
 export const collections = [
-  {id:'18k', title:'18 Karat Items', categories:[
+  {id:'18k', title:'18 Karat Gold', categories:[
     'Necklaces','Earrings','Bracelets/Handchains','Simple Set','Full Party Set',
     'Bangles','Chic Rings',"Men’s Rings",'Anklets','Pendants','Rings'
   ]},
-  {id:'21k-22k', title:'21/22 Karat Items', categories:[
+  {id:'21k-22k', title:'21/22 Karat Gold', categories:[
     'Necklaces','Earrings','Bracelets','Rings','Legchain','Pendants','Simple Set','Full Party Set'
   ]},
-  {id:'24k', title:'24 Karat Gold Bars', categories:['AURIZ Gold Bars','PAMP Gold Bars']}
+  {id:'24k', title:'24 Karat Gold Bars', categories:['AURIZ Gold Bars','PAMP Gold Bars']},
+  {id:'silver',title:'Silver Jewellery',categories:['Necklaces','Earrings','Bracelets','Rings','Pendants','Anklets','Bangles']}
 ]
 export const unassigned = ['Necklaces','Earrings','Bracelets','Rings','Pendants']
 export const groupFor = id => collections.find(group=>group.id===id)

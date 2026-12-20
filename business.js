@@ -2,7 +2,7 @@ import {isPlaceholder} from './storefront.js'
 
 // All values use selling prices in NGN. Count merchandise on delivery, excluding fees.
 const minor=value=>Math.round(Number(value)*100)
-export function overview(orders,products,now=new Date()){
+export function overview(orders,products,now=new Date(),threshold=2){
   const today=new Date(now.getFullYear(),now.getMonth(),now.getDate())
   const week=new Date(today)
   week.setDate(today.getDate()-(today.getDay()+6)%7)
@@ -33,7 +33,7 @@ export function overview(orders,products,now=new Date()){
     inventory.units+=piece.stock
     if(Number(piece.price)>0)inventory.value+=piece.stock*minor(piece.price)
     else inventory.unpriced+=piece.stock
-    if(piece.stock<=2)inventory.low.push(piece)
+    if(piece.stock<=threshold)inventory.low.push(piece)
   }
   inventory.value/=100
   return {

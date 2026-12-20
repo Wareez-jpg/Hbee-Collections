@@ -16,7 +16,7 @@ export function matchesTags(p,filter){
   return false
 }
 export function matchReason(p,state){
-  const details=[state.purity,state.style,state.event||({occasion:'special occasions',everyday:'everyday wear',gift:'gifting'})[state.purpose],state.audience]
+  const details=[state.silver?'Silver':state.purity,state.style,state.event||({occasion:'special occasions',everyday:'everyday wear',gift:'gifting'})[state.purpose],state.audience]
   if(state.limit)details.push('within budget')
   return details.filter(Boolean).join(' · ') || p.category
 }
