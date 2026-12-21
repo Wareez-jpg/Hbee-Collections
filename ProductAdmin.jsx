@@ -1,3 +1,4 @@
+import Staff,{Maintenance} from './Staff'
 import './bulk.css'
 import {maxPhotos,productPaths} from './gallery'
 import Measurements from './Measurements'
@@ -258,6 +259,9 @@ function Inventory(){
 export default function ProductAdmin({route}){
   const orders=orderAdmin && (route==='admin/orders' || route.startsWith('admin/orders/'))
   const reference=route==='admin/orders'?'':route.slice('admin/orders/'.length)
+  const [role,setRole]=useState(null)
+  const owner=role==='owner'
+  const permitted=route==='admin'||owner&&['admin/staff','admin/settings','admin/discounts','admin/display','admin/slideshow'].includes(route)||orders&&(owner||role==='sales')
   const [gallery,setGallery]=useState(false)
   const [user,setUser]=useState(null)
   const [status,setStatus]=useState('checking')
@@ -271,17 +275,30 @@ export default function ProductAdmin({route}){
       // Query after the auth callback releases its session lock.
       setTimeout(async()=>{
         try{
-          const allowed=checked(await client.from('product_admins').select('user_id').eq('user_id',session.user.id))
+          const allowed=checked(await client.rpc('my_staff_role'))
           if(current===version){
-            const approved=allowed.some(row=>row.user_id===session.user.id)
+            const approved=['sales','owner','developer'].includes(allowed)
+            setRole(allowed)
+            if(allowed!=='owner')setGallery(false)
             setUser(approved?session.user:null)
             setStatus(approved?'approved':'denied')
           }
         }catch{if(current===version)setStatus('denied')}
       },0)
     })
-    return ()=>{version++;data.subscription.unsubscribe()}
-  },[])
+    const check=async()=>{
+      const current=version
+      const {data:session}=await client.auth.getSession()
+      if(!session.session||current!==version)return
+      const {data:next,error}=await client.rpc('my_staff_role')
+      if(current!==version)return
+      if(error||!['owner','sales','developer'].includes(next))setStatus('denied')
+      else {setUser(session.session.user);setStatus('approved');setRole(next);if(next!=='owner')setGallery(false)}
+    }
+    window.addEventListener('focus',check)
+    const timer=setInterval(check,60000)
+    return ()=>{version++;clearInterval(timer);window.removeEventListener('focus',check);data.subscription.unsubscribe()}
+  },[route])
   async function login(event){
     event.preventDefault()
     const form=new FormData(event.currentTarget)
@@ -299,11 +316,14 @@ export default function ProductAdmin({route}){
       {['approved','denied'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
     {!client?<p>Admin sign-in is unavailable. Check your store settings.</p>:
       status==='checking'?<p>Checking access…</p>:
-      status==='denied'?<p>Admin approval required. Check your account or database setup.</p>:
+      status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
       status==='approved'?<>
-        {route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+        {!permitted?<section><h2>Access denied</h2><p>Your role cannot open this section.</p><a href="#admin">Back to dashboard</a></section>:
+        role==='developer'?<Maintenance/>:route==='admin/staff'?<Staff/>:route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders key={role} owner={owner} reference={reference} back={()=>{location.hash="admin"}}/>:owner&&gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
           <AdminWelcome key={user.id} user={user}/>
           {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
+          {owner&&<>
+          <button className="galleryLink" onClick={()=>{location.hash='admin/staff'}}>Staff &amp; Permissions <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/settings'}}>Business settings <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/discounts'}}>Discount codes <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/display'}}>Featured products, new arrivals &amp; banners <ChevronRight size={18}/></button>
@@ -311,11 +331,12 @@ export default function ProductAdmin({route}){
           {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>
             {practising?'Exit practice catalogue':'Open practice catalogue'} <ChevronRight size={18}/>
           </button>}
+          </>}
           <Inventory/>
         </>}
       </>:
       <form onSubmit={login}>
-        <h2>Owner sign in</h2>
+        <h2>Staff sign in</h2>
         <label>Email<input name="email" autoComplete="username" type="email" required/></label>
         <label>Password<input name="password" autoComplete="current-password" type="password" required/></label>
         <button className="button">Sign in</button>

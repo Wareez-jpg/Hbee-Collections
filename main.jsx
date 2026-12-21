@@ -1,3 +1,4 @@
+import {AcceptInvite,consumeInvite} from './Staff'
 import {canAddToBag as eligible} from './storefront'
 import {practising,switchPractice} from './practice'
 import Tracking from './Tracking'
@@ -262,4 +263,5 @@ function App(){
     </footer>
   </>
 }
-createRoot(document.getElementById('root')).render(<BusinessProvider><App/></BusinessProvider>)
+const accepting=new URLSearchParams(location.search).get('staff')==='invite'
+createRoot(document.getElementById('root')).render(accepting?<AcceptInvite tokens={consumeInvite()}/>:<BusinessProvider><App/></BusinessProvider>)

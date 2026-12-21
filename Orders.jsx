@@ -281,7 +281,7 @@ function LocalInbox({orders,low}){
   </section>
 }
 
-function Detail({order:o,back,reload}){
+function Detail({order:o,back,reload,owner}){
   const [link,setLink]=useState('')
   useEffect(()=>{
     let active=true
@@ -343,7 +343,7 @@ function Detail({order:o,back,reload}){
       <div key={e.status} className="lineItem"><span>{e.status}</span><small>{date(e.created_at)}</small></div>)}
     {o.tracking&&<p>{o.courier||'Tracking reference'} · {o.tracking}</p>}
     {link&&<a className="button secondary" href={link} target="_blank" rel="noreferrer">View customer tracking</a>}
-    <h3>Owner email</h3>
+    {owner&&<><h3>Owner email</h3>
     <p>{!mailEnabled?'Preview only · Sending disabled':({
       pending:'Queued · Refresh to check progress',
       sending:'Sending · Refresh to check progress',
@@ -354,7 +354,7 @@ function Detail({order:o,back,reload}){
     <h3>Customer receipt</h3>
     {o.preview_only&&<p>Check the receipt result in Vercel logs using this reference. With the test sender, only the configured inbox can receive it.</p>}
     <p>Payment confirmation requires verified payment.</p>
-    {testOrders&&link&&<EmailPreview order={o}/>}
+    {testOrders&&link&&<EmailPreview order={o}/>}</>}
     {error&&<p role="alert">{error}</p>}
     {o.preview_only&&<>
       <p>Test fulfilment only. No stock changes or real shipments. Test updates go only to the configured inbox when the buyer email matches.</p>
@@ -380,7 +380,7 @@ async function allOrders(){
   }
 }
 
-export default function Orders({back,reference}){
+export default function Orders({back,reference,owner}){
   const {threshold}=useBusiness()
   const [tab,setTab]=useState('Orders')
   const [data,setData]=useState(null)
@@ -411,12 +411,12 @@ export default function Orders({back,reference}){
     <small>{mailEnabled?'Test orders · Check email status inside each order':'Test orders · No charges or emails'}</small>
     {message&&<p role="status">{message}</p>}
     {!data?!message&&<p>Loading…</p>:current?
-      <Detail key={current.id+current.fulfilment} order={current} reload={reload} back={list}/>:reference?<section>
+      <Detail owner={owner} key={current.id+current.fulfilment} order={current} reload={reload} back={list}/>:reference?<section>
         <h2>Order unavailable</h2>
         <p>This order could not be found. Check the reference and try again.</p>
         <button className="button" onClick={list}>All orders</button>
       </section>:<>
-      <div className="orderTabs">{['Orders','Overview','Customers',...(testOrders?['Local inbox']:[]),'Delivery settings'].map(t=>
+      <div className="orderTabs">{(owner?['Orders','Overview','Customers',...(testOrders?['Local inbox']:[]),'Delivery settings']:['Orders','Customers']).map(t=>
         <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);show('')}}>{t}</button>)}</div>
       {tab==='Overview'?<BusinessOverview orders={orders} products={products} money={money}/>:tab==='Local inbox'&&testOrders?<LocalInbox orders={orders} low={low}/>:tab==='Customers'?<Customers orders={orders}/>:tab==='Delivery settings'?<>
         <h2>Delivery settings</h2>
@@ -427,7 +427,7 @@ export default function Orders({back,reference}){
         <h2>Orders</h2>
         <div className="orderStats">
           <div>New orders<strong>{orders.filter(o=>o.fulfilment==='Received').length}</strong></div>
-          <div>Test value · active<strong>{money(orders.filter(o=>!['Cancelled','Delivered'].includes(o.fulfilment)).reduce((v,o)=>v+Number(o.total),0))}</strong></div>
+          {owner&&<div>Test value · active<strong>{money(orders.filter(o=>!['Cancelled','Delivered'].includes(o.fulfilment)).reduce((v,o)=>v+Number(o.total),0))}</strong></div>}
         </div>
         <details><summary>Low stock · {low.length} with {threshold} or fewer left</summary>
           {low.map(p=><p key={p.id}>{p.name} · {p.stock} left</p>)}</details>

@@ -137,3 +137,7 @@ before deploying. No discount is created by the migration. Payments stay off.
   verify the first summary in that inbox. The digest handles up to 100 pending
   pieces per day, retries temporary errors, and suppresses repeats until a piece
   leaves and re-enters the low-stock range. Unpublished items are excluded.
+
+## Staff access
+
+See [Staff & Permissions](STAFF.md) for local test logins, role boundaries and the production setup procedure.

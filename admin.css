@@ -72,3 +72,6 @@
 .admin .productGallery strong{background:var(--champagne)}
 .admin .productGallery button:disabled{opacity:.45}
 .admin .upload+p,.admin .upload~p{overflow-wrap:anywhere}
+.staffPanel{overflow-wrap:anywhere}
+.staffPanel fieldset{margin:1rem 0;min-width:0;padding:1rem;border:1px solid currentColor;border-radius:12px}
+.staffPanel button,.staffPanel select,.staffPanel summary{min-height:44px}

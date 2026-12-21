@@ -1,3 +1,4 @@
+import {staffRequest} from '../api/staff.js'
 import {insertBatch} from './insertBatch.mjs'
 import {localBusinessSql,followups,processStock} from '../server/localBusiness.mjs'
 import {checkoutLimit,saveTestOrder} from '../server/localCheckout.mjs'
@@ -13,7 +14,7 @@ import {fileURLToPath} from 'node:url'
 import {once} from 'node:events'
 import {openDatabase,admin} from './localDatabase.mjs'
 import {seedLocal} from './seedLocal.mjs'
-const sessions=new Set()
+const sessions=new Map()
 const retryAfter=checkoutLimit()
 const orders=process.argv.includes('--orders')
 const mail=orders&&process.argv.includes('--owner-email')?loadMailSettings():null
@@ -49,13 +50,24 @@ if(orders)await seedLocal(store,sample)
 if(orders)await store.once('local business v1',tx=>tx.exec(localBusinessSql))
 await store.once('welcome name',tx=>tx.exec("alter table auth.users add column greeting text default 'Wareez'"))
 const [{greeting}]=(await db.query('select greeting from auth.users where id=$1',[admin])).rows
-const user={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{hbee_name:greeting}}
+const owner={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{hbee_name:greeting}}
+const invitations=new Map()
+const accounts=[{user:owner,password:'disposable-test'}]
+if(process.argv.includes('--ephemeral')){
+  for(const role of ['sales','developer']){
+    const id=randomUUID(),email=role+'@example.test'
+    await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,email])
+    await db.query('insert into product_admins(user_id,staff_role,display_name) values($1,$2,$2)',[id,role])
+    accounts.push({user:{...owner,id,email,user_metadata:{hbee_name:role}},password:role+'-local-test'})
+  }
+}
 async function handle(req,res){
   const url=new URL(req.url,api)
   const path=url.pathname
   const method=req.method
   const token=req.headers.authorization?.slice(7)
-  const uid=sessions.has(token)?admin:null
+  const user=sessions.get(token)
+  const uid=user?.id||null
   const query=(sql,args)=>asUser(uid,sql,args)
   res.setHeader('access-control-allow-origin',origin)
   res.setHeader('access-control-allow-methods','GET,POST,PUT,PATCH,DELETE,OPTIONS')
@@ -83,17 +95,56 @@ async function handle(req,res){
   }
   const body=Buffer.concat(chunks)
   try{
+    if(path==='/api/staff'){
+      const result=await staffRequest({headers:req.headers,method,body:JSON.parse(body)},origin,{
+        verify:key=>sessions.get(key)?.id,
+        role:async actor=>(await asUser(actor,'select my_staff_role() as role'))[0].role,
+        async invite(email,redirect){
+          // Local-only disposable inbox. No external email or real addresses.
+          if(!process.argv.includes('--ephemeral')||!email.endsWith('@example.test'))return null
+          const id=randomUUID(),code=randomUUID()
+          await db.query('insert into auth.users(id,email,invited_at) values($1,$2,now())',[id,email])
+          invitations.set(code,{id,email,expires:Date.now()+600000})
+          console.log('Disposable invitation for '+email+' '+redirect+'#token_hash='+code)
+          return id
+        },
+        command:async(actor,action,payload)=>(await db.query('select staff_command($1,$2,$3) as result',[actor,action,JSON.stringify(payload)])).rows[0].result
+      })
+      res.statusCode=result.status
+      return send(result.body)
+    }
+    if(path==='/rest/v1/rpc/my_staff_role')return send((await query('select my_staff_role() as role'))[0].role)
+    if(path==='/auth/v1/verify'&&method==='POST'){
+      const {token_hash,type}=JSON.parse(body)
+      const pending=invitations.get(token_hash)
+      if(type!=='invite'||!pending||pending.expires<Date.now())throw Error()
+      invitations.delete(token_hash)
+      const {id,email}=pending
+      await db.query('update auth.users set email_confirmed_at=now() where id=$1',[id])
+      const user={...owner,id,email,user_metadata:{}}
+      const access_token=randomUUID()
+      sessions.set(access_token,user)
+      return send({access_token,refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user})
+    }
+    if(path==='/rest/v1/rpc/pending_staff_invite')return send((await query('select pending_staff_invite() ok'))[0].ok)
     if(path==='/auth/v1/token'){
       const login=JSON.parse(body)
-      if(login.email!==user.email || login.password!=='disposable-test')throw Error()
+      const user=accounts.find(a=>a.user.email===login.email&&a.password===login.password)?.user
+      if(!user)throw Error()
       const access_token=randomUUID()
-      sessions.add(access_token)
+      sessions.set(access_token,user)
       return send({access_token,refresh_token:randomUUID(),expires_in:3600,token_type:'bearer',user})
     }
     if(path==='/auth/v1/logout'){sessions.delete(token);return send({})}
     if(path==='/auth/v1/user' && uid){
       if(method==='PUT'){
-        const name=cleanName(JSON.parse(body).data?.hbee_name)
+        const {password,data}=JSON.parse(body)
+        if(password&&password.length>=12&&process.argv.includes('--ephemeral')&&(await query('select pending_staff_invite() ok'))[0].ok){
+          await db.query("update auth.users set encrypted_password='fixture' where id=$1",[uid])
+          accounts.push({user,password})
+          return send(user)
+        }
+        const name=cleanName(data?.hbee_name)
         if(!name)throw Error()
         await db.query('update auth.users set greeting=$1 where id=$2',[name,uid])
         user.user_metadata.hbee_name=name

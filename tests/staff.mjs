@@ -1,0 +1,104 @@
+import {inviteFromFragment} from '../invite.js'
+import assert from 'node:assert/strict'
+import {randomUUID} from 'node:crypto'
+import {admin,other,db,asUser,once} from './fixture.mjs'
+import {seedLocal} from './seedLocal.mjs'
+import {staffRequest} from '../api/staff.js'
+
+assert.deepEqual(inviteFromFragment('#type=invite&access_token=a&refresh_token=b'),{access_token:'a',refresh_token:'b'})
+assert.deepEqual(inviteFromFragment('#token_hash=example'),{type:'invite',token_hash:'example'})
+for(const hash of ['#type=invite','#type=recovery&access_token=a&refresh_token=b','#error=expired','#access_token=a'])assert.equal(inviteFromFragment(hash),null)
+await seedLocal({db,once},true)
+const origin='https://shop.example.test'
+const role=async uid=>(await asUser(uid,'select my_staff_role() role'))[0].role
+const sessions=new Map([['owner',admin],['staff',other]])
+let sends=0
+const backend={
+  verify:token=>sessions.get(token),role,
+  async invite(email,redirect){
+    assert.equal(redirect,origin+'/?staff=invite')
+    sends++
+    await db.query('update auth.users set email=$1,invited_at=now() where id=$2',[email,other])
+    return other
+  },
+  async command(actor,action,payload){
+    return db.transaction(async tx=>{
+      await tx.exec('set local role service_role')
+      return (await tx.query('select staff_command($1,$2,$3) result',[actor,action,JSON.stringify(payload)])).rows[0].result
+    })
+  }
+}
+const post=(token,body,site=origin)=>staffRequest({method:'POST',body,
+  headers:{origin:site,authorization:'Bearer '+token,'content-type':'application/json'}},origin,backend)
+const invite={action:'invite',email:'sales@example.test',name:'Local Manager',role:'sales'}
+const change={action:'change',id:other,role:'developer'}
+const revoke={action:'revoke',id:other}
+const denied=async promise=>assert.equal((await promise).status,403)
+const blocked=promise=>assert.rejects(promise,{code:'42501'})
+assert.equal(await role(admin),'owner')
+assert.equal(await role('00000000-0000-4000-8000-000000000003'),'developer')
+await denied(post('bad',invite))
+await denied(post('staff',{...invite,actor_id:admin}))
+await denied(post('owner',invite,'https://wrong.example.test'))
+assert.equal((await post('owner',{...invite,role:'owner'})).status,400)
+assert.equal(sends,0)
+assert.equal((await post('owner',invite)).status,200)
+assert.equal(sends,1)
+assert.equal(await role(other),null)
+await denied(post('staff',{action:'activate'}))
+await db.query("update auth.users set email_confirmed_at=now(),encrypted_password='fixture' where id=$1",[other])
+assert.equal((await asUser(other,'select pending_staff_invite() ok'))[0].ok,true)
+assert.equal((await post('staff',{action:'activate'})).status,200)
+await denied(post('staff',{action:'activate'}))
+assert.equal(await role(other),'sales')
+await denied(post('staff',{action:'list'}))
+await denied(post('staff',{...change,role:'owner',actor_id:admin}))
+await denied(post('owner',{...change,role:'owner'}))
+await denied(post('owner',{...revoke,id:admin}))
+await blocked(asUser(other,"update product_admins set staff_role='owner'"))
+await blocked(asUser(admin,"select staff_command($1,'list','{}')",[admin]))
+await blocked(asUser(other,"select staff_command($1,'list','{}')",[admin]))
+await blocked(asUser(other,'select * from hbee_private.staff_events'))
+await blocked(backend.command(other,'revoke',{id:admin}))
+await assert.rejects(db.query("update product_admins set status='revoked' where user_id=$1",[admin]))
+await assert.rejects(db.query('delete from auth.users where id=$1',[admin]))
+const [order]=await asUser(other,'select id,owner_tracking_link(id) link from orders')
+assert.ok(order.link)
+await asUser(other,"select advance_order($1,'Received','Processing','')",[order.id])
+await asUser(other,"select advance_order($1,'Processing','Shipped','TEST-TRACK')",[order.id])
+await blocked(asUser(other,"update orders set payment='test'"))
+await blocked(asUser(other,"update orders set payment='refunded'"))
+const [item]=await asUser(other,"insert into products(name,category,stock) values('Manager item','Rings',3) returning id")
+assert.equal((await asUser(other,'update products set stock=4 where id=$1 returning id',[item.id])).length,1)
+const upload=bucket=>asUser(other,'insert into storage.objects(bucket_id,name) values ($1,$2)',[bucket,randomUUID()+'.jpg'])
+await upload('product-photos')
+await blocked(upload('branding'))
+await blocked(upload('hero-photos'))
+await blocked(asUser(other,"insert into discount_codes(code,percent) values('TEST',10)"))
+for(const statement of ["update business_settings set name='Changed'","update delivery_areas set fee=0","update homepage set slides=array['cover']","update home_displays set revision=gen_random_uuid()"])
+  assert.deepEqual(await asUser(other,statement+' returning 1'),[])
+assert.equal((await post('owner',change)).status,200)
+assert.equal(await role(other),'developer')
+async function noOperations(){
+  assert.deepEqual(await asUser(other,'select * from orders'),[])
+  assert.deepEqual(await asUser(other,'select * from order_items'),[])
+  assert.deepEqual(await asUser(other,'select * from order_events'),[])
+  assert.deepEqual(await asUser(other,'select * from products where id=$1',[item.id]),[])
+  assert.equal((await asUser(other,'select owner_tracking_link($1) link',[order.id]))[0].link,null)
+  await blocked(asUser(other,'select followups()'))
+  await blocked(asUser(other,"select advance_order($1,'Shipped','Delivered','')",[order.id]))
+  await blocked(asUser(other,"select preview_fulfil('{}')"))
+  await blocked(upload('product-photos'))
+  await denied(post('staff',{action:'list'}))
+}
+await noOperations()
+assert.equal((await post('owner',{...change,role:'sales'})).status,200)
+assert.equal((await post('owner',revoke)).status,200)
+assert.equal(await role(other),null)
+await noOperations()
+await denied(post('staff',{action:'activate'}))
+const {body}=await post('owner',{action:'list'})
+assert.equal(body.people.find(p=>p.id===other).status,'revoked')
+assert.deepEqual(body.events.slice(0,5).map(e=>e.action),['revoke','change','change','activate','invite'])
+console.log('PASS: Owner, Sales Manager, Developer, invite activation, direct API, RLS, storage, self-promotion, last owner, audit, same-session revocation')
+await db.close()
