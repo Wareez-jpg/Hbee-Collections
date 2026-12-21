@@ -33,6 +33,18 @@ await once(server,'listening')
 const directory=orders && !mail && !process.argv.includes('--ephemeral') ? fileURLToPath(new URL('../../Hbee-local-data',import.meta.url)) : undefined
 const store=await openDatabase(directory)
 const {db,asUser}=store
+// The isolated fixture stores image bytes in PostgreSQL, unlike hosted Storage.
+async function sweepLocalTrash(){
+  await db.transaction(async tx=>{
+    const {rows}=await tx.query('select expire_trash() as path')
+    for(const {path} of rows){
+      await tx.query("delete from storage.objects where bucket_id='product-photos' and name=$1",[path])
+      await tx.query('delete from expired_photos where path=$1',[path])
+    }
+  })
+}
+await sweepLocalTrash()
+const sweep=setInterval(()=>sweepLocalTrash().catch(()=>console.error('Local Trash cleanup failed')),3600000)
 if(orders)await seedLocal(store,sample)
 if(orders)await store.once('local business v1',tx=>tx.exec(localBusinessSql))
 await store.once('welcome name',tx=>tx.exec("alter table auth.users add column greeting text default 'Wareez'"))
@@ -144,9 +156,9 @@ async function handle(req,res){
       return send(null)
     }
     if(path==='/rest/v1/rpc/shop_display')return send((await query('select shop_display() as result'))[0].result)
-    if(path==='/rest/v1/rpc/remove_product'&&method==='POST'){
-      const {piece,expected_revision}=JSON.parse(body)
-      return send((await query('select remove_product($1,$2) as result',[piece,expected_revision]))[0].result)
+    if(path==='/rest/v1/rpc/product_trash'&&method==='POST'){
+      const {piece,expected_revision,restore}=JSON.parse(body)
+      return send((await query('select product_trash($1,$2,$3) as result',[piece,expected_revision,restore]))[0].result)
     }
     if(path==='/rest/v1/home_displays'){
       if(method==='GET')return send((await query('select * from home_displays'))[0])
@@ -245,6 +257,7 @@ await app.listen()
 async function shutdown(){
   if(!ready)return
   ready=false
+  clearInterval(sweep)
   await app.close()
   await db.close()
   server.close()

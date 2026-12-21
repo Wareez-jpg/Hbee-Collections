@@ -57,14 +57,8 @@ export function usePhoto(path,bucket=photos){
   return image?.path===path ? image : null
 }
 
-export async function deleteProduct(item){
-  const deleted=checked(await client.rpc('remove_product',{piece:item.id,expected_revision:item.revision}))
-  const paths=[deleted.photo_path,...(deleted.angle_paths||[])].filter(Boolean)
-  if(!paths.length)return true
-  try{
-    const removed=checked(await photos.remove(paths))
-    return removed.length===paths.length
-  }catch{return false}
+export async function changeTrash(item,restore=false){
+  checked(await client.rpc('product_trash',{piece:item.id,expected_revision:item.revision,restore}))
 }
 
 export function saveProduct(original,fields,gallery){

@@ -1,5 +1,6 @@
 import React from 'react'
 import {useBusiness} from './BusinessSettings'
+import {SalesExport} from './Reports.jsx'
 import {overview} from './business'
 
 export default function BusinessOverview({orders,products,money}){
@@ -16,6 +17,7 @@ export default function BusinessOverview({orders,products,money}){
     <small>By delivery date on this device. Weeks start on Monday. Delivery fees are excluded.</small>
     {revenue.map(r=><div className="lineItem" key={r.label}><span>{r.label}</span><strong>{money(r.amount)}</strong></div>)}
     {!!missingDate&&<p role="alert">Check delivery dates for {missingDate} sales excluded from these totals.</p>}
+    <SalesExport orders={orders} money={money}/>
     <h3>Best sellers</h3>
     {sellers.length?sellers.map(p=><div className="lineItem" key={p.id}><span>{p.name}</span><strong>{p.units} sold</strong></div>):
       <p>Top pieces will appear here after the first completed sale.</p>}

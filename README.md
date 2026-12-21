@@ -88,10 +88,29 @@ Add up to six banners, choose Shop all or a collection, enable each one and
 save the homepage. Optional times use Africa/Lagos. The shop refreshes promotions
 on focus and once a minute. Banners advertise offers without changing prices.
 
-Delete in the admin product list permanently removes an eligible piece after
-confirmation. Orders prevent deletion. Use Save and archive for those pieces.
-The database removes featured references in the same transaction. Photo cleanup
-happens afterwards and the dashboard reports incomplete cleanup.
+## Stage 6B — Trash, sales exports and printing
+
+Apply supabase/migrations/20261220000300_trash.sql before releasing this version.
+This retires the old permanent delete function. Reload older admin tabs.
+Products → Trash keeps photos, stock and the product code for 720 hours.
+Restore returns an item to drafts. Review and publish it again as needed.
+Items with order history can be archived indefinitely. Trashing a featured
+piece removes it from the homepage selection.
+
+Production cleanup requires CRON_SECRET (a random server secret) and
+SUPABASE_SERVICE_ROLE_KEY for the same project as VITE_SUPABASE_URL, set only
+in Vercel production server settings. Never give either secret a VITE_ prefix.
+The Vercel cron in vercel.json runs daily at 00:15 UTC. Verify the production
+job returns 200 in the logs. The recovery window ends at 30 days regardless
+of cron delays. The next run removes expired rows and processes up to 500
+queued photos. Failed storage requests remain queued for retry. Without the
+job or its credentials, expired products and photos remain stored.
+The practice server cleans its isolated database on startup and hourly.
+
+Orders & delivery → Overview exports CSV reports using inclusive local dates.
+Completed sales are paid, delivered orders. Test orders have a separate report.
+Open an order to print or save as PDF using the browser print dialog.
+Test orders produce pro forma invoices and unpaid acknowledgements only.
 
 The regular Add product and Edit product forms accept multiple photos at once,
 up to 20 total per piece. Make cover selects the storefront image. Remove stages

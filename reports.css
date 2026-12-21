@@ -1,0 +1,19 @@
+.salesExport{padding:0 0 18px;border-block:1px solid var(--line);margin-top:20px}
+.salesExport input{min-width:0}
+.printActions{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.admin .printActions .button{flex:1 1 155px;text-align:center}
+.orderPaper{display:none}
+@media print{
+  body:has(>.orderPaper)>:not(.orderPaper){display:none!important}
+  body:has(>.orderPaper){background:white;margin:0}
+  .orderPaper{display:block;color:#201b12;background:white;font:11pt/1.45 Arial,sans-serif;overflow-wrap:anywhere}
+  .orderPaper header{background:white;color:#201b12;padding:10pt 0;border-block:2pt solid #99691c;gap:15pt}
+  .orderPaper header>div:last-child,.orderPaper section{text-align:right}
+  .orderPaper header strong,.orderPaper h1{font:22pt Georgia,serif;margin:0}
+  .orderPaper h2{font:16pt Georgia,serif;margin:16pt 0 0}
+  .orderPaper .paperStatus{font-weight:bold;text-transform:uppercase}
+  .orderPaper table{width:100%;border-collapse:collapse}
+  .orderPaper th,.orderPaper td{text-align:right;border-bottom:1px solid #ccc;padding:7pt 3pt}
+  .orderPaper :is(th,td):first-child{text-align:left;width:40%}
+  .orderPaper tr,.orderPaper section{break-inside:avoid}
+}

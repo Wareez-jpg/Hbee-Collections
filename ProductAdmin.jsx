@@ -13,7 +13,7 @@ import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
 import {Camera,ChevronRight,Plus,ArrowLeft} from 'lucide-react'
-import {client,checked,catalogueRows,deleteProduct,saveProduct,preparePhoto,usePhoto} from './productStore'
+import {client,checked,catalogueRows,changeTrash,saveProduct,preparePhoto,usePhoto} from './productStore'
 import {currency} from './shopSettings'
 import './admin.css'
 
@@ -90,13 +90,13 @@ function Editor({item,finish,attributes}){
     finally{setBusy(false)}
   }
   async function manageArchive(remove){
-    if(remove && !window.confirm('Permanently delete “'+item.name+'” and its photo? This cannot be undone.'))return
+    if(remove && !confirmTrash(item))return
     setBusy(true)
     setError('')
     try{
       if(remove){
-        const cleaned=await deleteProduct(item)
-        finish(cleaned?'Product deleted.':'Product deleted. Its photo may still need removal from storage.')
+        await changeTrash(item)
+        finish('Moved to Trash. Restore within 30 days.')
       }else{
         checked(await client.from('products').update({archived:false,published:false})
           .eq('id',item.id).eq('archived',true).select('id').single())
@@ -113,7 +113,7 @@ function Editor({item,finish,attributes}){
     <Thumbnail path={item.photo_path}/>
     <p>{item.category} · {item.stock} in stock</p>
     <button disabled={busy} className="button" onClick={()=>manageArchive(false)}>Restore as draft</button>
-    <button disabled={busy} className="danger" onClick={()=>manageArchive(true)}>Delete permanently</button>
+    <button disabled={busy} className="danger" onClick={()=>manageArchive(true)}>Move to Trash</button>
     {error&&<p role="alert">{error}</p>}
   </section>
   return <form onSubmit={save}>
@@ -174,19 +174,37 @@ function Editor({item,finish,attributes}){
   </form>
 }
 
+function TrashRow({piece,busy,restore}){
+  const expiry=new Date(Date.parse(piece.trashed_at)+30*86400000)
+  const expired=expiry<=new Date()
+  return <div className="inventoryItem">
+    <div className="productRow">
+      <Thumbnail path={piece.photo_path}/>
+      <span>{piece.name}<small>{piece.product_code}</small>
+        <small>{expired?'Awaiting permanent deletion':'Restore before '+expiry.toLocaleString('en-GB',{timeZone:'Africa/Lagos',dateStyle:'medium',timeStyle:'short'})}</small>
+      </span>
+    </div>
+    {!expired&&<button className="inline" disabled={busy} onClick={restore}>Restore</button>}
+  </div>
+}
+
+function confirmTrash(p){
+  return window.confirm('Move “'+p.name+'”'+(p.product_code?' ('+p.product_code+')':'')+' to Trash? You can restore it for 30 days before permanent deletion.')
+}
+
 function Inventory(){
   const [deleting,setDeleting]=useState(false)
   async function remove(p){
-    if(!window.confirm('Permanently delete “'+p.name+'”'+(p.product_code?' ('+p.product_code+')':'')+' and its photos? This cannot be undone.'))return
+    if(!p.trashed_at&&!confirmTrash(p))return
     setDeleting(true)
     try{
-      const cleaned=await deleteProduct(p)
-      finish(cleaned?'Product deleted.':'Product deleted. Some photos may need removal from storage.')
+      await changeTrash(p,Boolean(p.trashed_at))
+      finish(p.trashed_at?'Restored to drafts. Review before publishing.':'Moved to Trash. Restore within 30 days.')
     }catch(error){
       if(['23001','23503'].includes(error.code)){
         finish(p.archived?'This piece has order history. Keep it archived.':'This piece has order history. Open it and choose Save and archive to hide it.')
-      }else if(error.code==='P0002')finish('Product changed. Check the latest details before deleting.')
-      else finish('Could not confirm deletion. Check your connection and refresh.')
+      }else if(error.code==='P0002')finish('The product changed or the recovery period ended. Check the updated list.')
+      else finish('Could not update Trash. Check your connection and refresh.')
     }finally{setDeleting(false)}
   }
   const [bulk,openBulk]=useState(false)
@@ -210,7 +228,7 @@ function Inventory(){
     setRows(null);reload(n=>n+1)
     window.scrollTo(0,0)
   }
-  const status=p=>p.archived?'Archived':p.published?'Published':p.sold_out?'Sold out':'Draft'
+  const status=p=>p.trashed_at?'Trash':p.archived?'Archived':p.published?'Published':p.sold_out?'Sold out':'Draft'
   const matches=(p,f)=>f==='All'?!p.archived:status(p)===f
   const visible=rows?.filter(p=>matches(p,filter))
   if(bulk)return <React.Suspense fallback={<p role="status">Opening photo review…</p>}><BulkAdd finish={finish}/></React.Suspense>
@@ -219,7 +237,7 @@ function Inventory(){
     <div className="row"><h2>Products</h2><button className="button" onClick={()=>edit({})}><Plus size={17}/>Add product</button></div>
     <button className="galleryLink" onClick={()=>{openBulk(true);window.scrollTo(0,0)}}><Camera size={19}/>Bulk Add from Photos <ChevronRight size={18}/></button>
     {rows&&<div className="stockFilters" role="group" aria-label="Filter inventory">
-      {['All','Published','Draft','Sold out','Archived'].map(f=>
+      {['All','Published','Draft','Sold out','Archived','Trash'].map(f=>
         <button key={f} aria-pressed={filter===f} onClick={()=>{setFilter(f);setMessage('')}}>
           {f} <span>{rows.filter(p=>matches(p,f)).length}</span>
         </button>)}
@@ -227,10 +245,11 @@ function Inventory(){
     <p role="status">{message||(!rows?'Loading…':!rows.length?'Add your first product.':'')}</p>
     {message.startsWith('Published')&&<a className="inline" href="#shop">View shop →</a>}
     {visible?.length===0&&rows.length>0&&<p>No products in this view.</p>}
-    {visible?.map(p=><div key={p.id} className="inventoryItem"><button disabled={deleting} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
+    {filter==='Trash'&&<p>Products and photos are kept for 30 days. Restored pieces return to drafts. Dates are shown in Nigeria time.</p>}
+    {visible?.map(p=>p.trashed_at?<TrashRow key={p.id} piece={p} busy={deleting} restore={()=>remove(p)}/>:<div key={p.id} className="inventoryItem"><button disabled={deleting} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
       <Thumbnail path={p.photo_path}/><span>{p.name}<small>{p.product_code&&p.product_code+" · "}{status(p)} · {p.stock} in stock</small></span><ChevronRight/>
     </button>
-      <button className="danger" aria-label={'Delete '+p.name} disabled={deleting} onClick={()=>remove(p)}>Delete</button>
+      <button className="danger" aria-label={'Move '+p.name+' to Trash'} disabled={deleting} onClick={()=>remove(p)}>Trash</button>
     </div>)}
   </>
 }

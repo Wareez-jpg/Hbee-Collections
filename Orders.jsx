@@ -1,4 +1,5 @@
 import {practising} from './practice'
+import {PrintOrder} from './Reports.jsx'
 import Customers from './Customers'
 import {isPlaceholder,canAddToBag} from './storefront'
 import BusinessOverview from './BusinessOverview'
@@ -317,6 +318,7 @@ function Detail({order:o,back,reload}){
       <strong>{money(i.quantity*i.unit_price)}</strong>
     </div>)}
     {o.preview_only?<p>Subtotal {money(o.subtotal)} · Delivery to be confirmed. No stock reserved. Do not ship.</p>:<Totals subtotal={o.subtotal} fee={o.delivery_fee}/>}
+    <PrintOrder order={o}/>
     <h3>Deliver to</h3>
     <p>{o.customer}<br/>{o.phone}<br/>{o.email}</p>
     <p>{o.address}<br/>{o.area}</p>
@@ -350,6 +352,18 @@ function Detail({order:o,back,reload}){
   </div>
 }
 
+async function allOrders(){
+  const rows=[]
+  const fields=hosted?'*,order_items(*),order_events(*),owner_alerts(state,failure)':'*,order_items(*),order_events(*)'
+  for(;;){
+    let query=client.from('orders').select(fields).order('created_at',{ascending:false}).order('id')
+    if(hosted)query=query.range(rows.length,rows.length+499)
+    const page=checked(await query)
+    rows.push(...page)
+    if(!hosted||page.length<500)return rows
+  }
+}
+
 export default function Orders({back,reference}){
   const {threshold}=useBusiness()
   const [tab,setTab]=useState('Orders')
@@ -362,7 +376,7 @@ export default function Orders({back,reference}){
   useEffect(()=>{
     let active=true
     Promise.all([
-      client.from('orders').select(hosted?'*,order_items(*),order_events(*),owner_alerts(state,failure)':'*,order_items(*),order_events(*)').order('created_at',{ascending:false}).then(checked),
+      allOrders(),
       client.from('delivery_areas').select('*').order('name').then(checked),
       client.from('products').select('id,name,published,stock,price,demo,archived').then(checked)
     ]).then(([orders,zones,products])=>{

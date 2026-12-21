@@ -1,3 +1,4 @@
+import {isPreview,isSale} from './reports.js'
 import {isPlaceholder} from './storefront.js'
 
 // All values use selling prices in NGN. Count merchandise on delivery, excluding fees.
@@ -10,8 +11,8 @@ export function overview(orders,products,now=new Date(),threshold=2){
   const periods=[['Today',today],['This week',week],['This month',month]]
   const previews=orders.filter(o=>o.preview_only && ['Received','Processing','Shipped'].includes(o.fulfilment))
   const requested=previews.reduce((sum,o)=>sum+o.order_items.reduce((n,line)=>n+line.quantity,0),0)
-  const real=orders.filter(o=>o.payment!=='test')
-  const completed=real.filter(o=>o.payment==='paid' && o.fulfilment==='Delivered')
+  const real=orders.filter(o=>!isPreview(o))
+  const completed=real.filter(isSale)
   const sellers=new Map()
   const revenue=periods.map(([label,start])=>({label,start,amount:0}))
   let missingDate=0
