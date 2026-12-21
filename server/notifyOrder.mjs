@@ -20,8 +20,8 @@ export async function notifyOrder(saved,email,settings,shop,request=fetch,log=co
     return outcome||{}
   }
   const {key,to}=settings
-  const owner=attempt('owner',()=>sendMail({key,to},
-    ownerMessage({...saved,payment:'test'},saved.items,shop),'hbee/unpaid/'+saved.id,transport))
+  const owner=attempt('owner',()=>sendMail({key,to,brand:settings.brand},
+    ownerMessage({...saved,payment:'test'},saved.items,shop,settings.brand),'hbee/unpaid/'+saved.id,transport))
   const receipt=attempt('receipt',()=>sendUnpaidReceipt(saved,email,settings,transport))
   await Promise.all([owner,receipt])
   return owner

@@ -1,3 +1,4 @@
+import {readBrand} from '../server/branding.mjs'
 import {createHmac,randomUUID} from 'node:crypto'
 import {notifyOrder} from '../server/notifyOrder.mjs'
 
@@ -17,7 +18,9 @@ export function validateInput(input){
     !/^[+0-9 ()-]+$/.test(contact.phone)||!/^\d{7,15}$/.test(contact.phone.replace(/\D/g,'')))return null
   if(items.some(i=>!i||!uuid.test(i.id)||!Number.isInteger(i.qty)||i.qty<1||i.qty>99||
     !Number.isFinite(i.price)||i.price<=0)||new Set(items.map(i=>i.id)).size!==items.length)return null
-  return {attempt,buyer:contact,items:items.map(({id,qty,price})=>({id,qty,price}))}
+  const discount=input.discount
+  if(discount!=null&&(!/^[A-Z0-9_-]{3,24}$/.test(discount.code)||typeof discount.code!=='string'||!Number.isFinite(discount.amount)||discount.amount<=0))return null
+  return {attempt,...(discount?{discount:{code:discount.code,amount:discount.amount}}:{}),buyer:contact,items:items.map(({id,qty,price})=>({id,qty,price}))}
 }
 
 export default async function checkout(req,res){
@@ -55,14 +58,15 @@ export default async function checkout(req,res){
   try{saved=await rpc({...order,source})}
   catch(e){
     if(e.message==='Too many attempts')return reject(429,'limit')
+    if(e.message==='Check discount')return reject(409,'discount')
     if(['Check bag','query returned no rows','Changed request'].includes(e.message))return reject(409,'changed')
     return reject(503,'unavailable')
   }
   if(saved.lease){
-    const result=await notifyOrder(saved,order.buyer.email,{key,to:to.trim(),from:process.env.HBEE_RECEIPT_FROM?.trim()},publicShop)
+    const result=await notifyOrder(saved,order.buyer.email,{key,to:to.trim(),brand:await readBrand(url,apiKey),from:process.env.HBEE_RECEIPT_FROM?.trim()},publicShop)
     try{
       await rpc({action:'alert',attempt:order.attempt,lease:saved.lease,provider:result.id||null})
     }catch{console.warn('Hbee email status write failed',saved.reference)}
   }
-  return res.status(200).json({reference:saved.reference,subtotal:saved.subtotal,link:saved.link})
+  return res.status(200).json({reference:saved.reference,subtotal:saved.subtotal,link:saved.link,discount:saved.discount_code?{code:saved.discount_code,amount:saved.discount_amount}:null})
 }

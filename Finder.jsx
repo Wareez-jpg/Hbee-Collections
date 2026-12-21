@@ -9,28 +9,29 @@ const icons={gift:Gift,everyday:Sun,occasion:PartyPopper,contact:MessageCircle}
 
 import {useBusiness} from './BusinessSettings'
 function Enquiry({topic,product,back}){
-  const {instagramChat,whatsapp,phone,call}=useBusiness()
+  const {name,instagramChat,whatsapp,phone,call}=useBusiness()
   const subject=product?' about '+product.name:''
   const messages={
     order:'Could you help me with my order',
     custom:'Could we discuss a custom piece',
     question:'Could you help me with a jewellery enquiry'
   }
-  const [draft,edit]=useState('Hi Hbee! '+messages[topic]+subject+'?')
+  const [draft,edit]=useState('Hi '+name+'! '+messages[topic]+subject+'?')
   return <div className="enquiry">
-    <h3>Contact Hbee</h3>
+    <h3>Contact {name}</h3>
     {whatsapp&&<>
       <label>WhatsApp message<textarea rows="4" value={draft} onChange={e=>edit(e.target.value)}/></label>
       <p>Review your message before sending. Leave out payment details.</p>
       <a className="button" href={whatsapp+"?text="+encodeURIComponent(draft.trim())} target="_blank" rel="noreferrer">Chat on WhatsApp ↗</a>
     </>}
-    <a href={instagramChat} target="_blank" rel="noreferrer">Message Hbee on Instagram ↗</a>
+    <a href={instagramChat} target="_blank" rel="noreferrer">Message {name} on Instagram ↗</a>
     <a href={call}>Call {phone}</a>
     <button onClick={back}>← Back to finder</button>
   </div>
 }
 
 export default function Finder({cards,products,product,route}){
+  const {name}=useBusiness()
   const modal=useRef(null)
   const body=useRef(null)
   const [result,setResult]=useState(null)
@@ -76,12 +77,12 @@ export default function Finder({cards,products,product,route}){
               state.style?<button className="choice" onClick={()=>ask('any style','Any style',{...state,style:null})}>Any style</button>:
               state.purpose?<button className="choice" onClick={()=>ask('show all','Any occasion',{...state,purpose:null,event:null})}>Any occasion</button>:
               <button className="choice" onClick={()=>ask('show all','Any piece',{...state,category:null,keyword:null,named:null,gold:null,silver:null})}>Any piece</button>}
-            <p>Try changing one preference or contact Hbee.</p>
+            <p>Try changing one preference or contact {name}.</p>
           </>}
         </>}
       </div>
       {!contact&&<div className="finderBottom">
-        {result&&<div><button onClick={reset}>Start over</button><button onClick={()=>enquire()}>Contact Hbee ↗</button></div>}
+        {result&&<div><button onClick={reset}>Start over</button><button onClick={()=>enquire()}>Contact {name} ↗</button></div>}
         <form onSubmit={e=>{e.preventDefault();ask(input)}}>
           <input aria-label="Describe your jewellery" placeholder="Try “a simple wedding necklace”" maxLength={240} value={input} onChange={e=>type(e.target.value)}/>
           <button disabled={!input.trim()} aria-label="Find pieces"><ArrowUp size={21}/></button>

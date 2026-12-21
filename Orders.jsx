@@ -30,6 +30,8 @@ export function Checkout(props){
 
 // Only Vercel has the server endpoint. Local catalogue previews stay browser-only.
 function GuestPreview({items,subtotal,finish}){
+  const [code,typeCode]=useState('')
+  const [discount,apply]=useState(null)
   const [buyer,review]=useState(null)
   const [busy,wait]=useState(false)
   const [error,fail]=useState('')
@@ -37,12 +39,23 @@ function GuestPreview({items,subtotal,finish}){
   useEffect(()=>{
     if(buyer)panel.current?.focus()
   },[buyer])
-  function checkDetails(event){
+  async function checkDetails(event){
     event.preventDefault()
     const fields=Object.fromEntries(Array.from(new FormData(event.currentTarget),([key,value])=>[key,value.trim()]))
     if(!fields.name||!fields.city||!fields.region||fields.address.length<5)return fail('Check your name and delivery address.')
     if(!/^[+0-9 ()-]+$/.test(fields.phone)||!/^\d{7,15}$/.test(fields.phone.replace(/\D/g,'')))return fail('Check your phone number.')
     fail('')
+    const coupon=code.trim().toUpperCase()
+    apply(null)
+    if(coupon){
+      wait(true)
+      try{
+        const amount=checked(await client.rpc('discount_quote',{coupon,amount:subtotal}))
+        if(!(amount>0))return fail('Check the code, minimum spend and expiry date.')
+        apply({code:coupon,amount:Number(amount)})
+      }catch{return fail('Could not verify that discount. Try again.')}
+      finally{wait(false)}
+    }
     review(fields)
   }
   async function complete(){
@@ -54,12 +67,12 @@ function GuestPreview({items,subtotal,finish}){
         const attempt=sessionStorage.attempt||crypto.randomUUID()
         sessionStorage.attempt=attempt
         const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({attempt,items,buyer}),signal:AbortSignal.timeout(25000)})
+          body:JSON.stringify({attempt,items,buyer,discount}),signal:AbortSignal.timeout(25000)})
         const result=await response.json()
         if(!response.ok)return fail(({details:'Check your contact and delivery details.',limit:'Too many attempts. Please wait before trying again.',
-          changed:'Your bag or order details changed. Check your bag before trying again.'})[result.error]||'Unable to confirm. Retry with the same details.')
+          discount:'This offer changed. Edit your details to check the discount again.',changed:'Your bag or order details changed. Check your bag before trying again.'})[result.error]||'Unable to confirm. Retry with the same details.')
         if(!/^HB-[A-F0-9]{12}$/.test(result.reference))throw Error()
-        finish({preview:true,saved:true,link:result.link,reference:result.reference,subtotal:result.subtotal})
+        finish({preview:true,saved:true,link:result.link,reference:result.reference,subtotal:result.subtotal,discount:result.discount})
         return
       }
       const current=await catalogueRows()
@@ -69,7 +82,7 @@ function GuestPreview({items,subtotal,finish}){
       })
       if(changed)return fail('Price or availability changed. Return to your bag to review it.')
       if(!panel.current)return
-      finish({preview:true,reference:'HB-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase(),subtotal})
+      finish({preview:true,reference:'HB-'+crypto.randomUUID().replaceAll('-','').slice(0,12).toUpperCase(),subtotal:subtotal-(discount?.amount||0),discount})
     }catch{fail('Unable to confirm. Retry with the same details.')}
     finally{wait(false)}
   }
@@ -78,20 +91,22 @@ function GuestPreview({items,subtotal,finish}){
       <GuestDetails>
         <label>City or town<input name="city" required maxLength={39}/></label>
         <label>State or region<input name="region" required maxLength={39}/></label>
+        {client&&<label>Discount code (optional)<input disabled={busy} value={code} maxLength={24} onChange={e=>typeCode(e.target.value)}/><small>Checked when you review your order.</small></label>}
       </GuestDetails>
     </form>
     {buyer&&<div className="guest" ref={panel} tabIndex={-1}>
-      <div className="row"><h3>Review order</h3><button disabled={busy} className="remove" onClick={()=>{review(null);fail('')}}>Edit details</button></div>
+      <div className="row"><h3>Review order</h3><button disabled={busy} className="remove" onClick={()=>{review(null);apply(null);fail('')}}>Edit details</button></div>
       <p>{buyer.name}<br/>{buyer.email}<br/>{buyer.phone}</p>
       <h3>Deliver to</h3>
       <p>{buyer.address}<br/>{buyer.city}, {buyer.region}</p>
     </div>}
     <div className="totals">
       <div>Delivery <span>To be confirmed</span></div>
-      <div><strong>Subtotal</strong><strong>{money(subtotal)}</strong></div>
+      {discount&&<div>Discount · {discount.code}<span>−{money(discount.amount)}</span></div>}
+      <div><strong>Subtotal</strong><strong>{money(subtotal-(discount?.amount||0))}</strong></div>
     </div>
     {error&&<p role="alert">{error}</p>}
-    {!buyer&&<button className="button" type="submit" form="guest-details">Review order</button>}
+    {!buyer&&<button className="button" type="submit" disabled={busy} form="guest-details">Review order</button>}
     {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':hosted?'Place unpaid order':'Complete preview'}</button>}
   </>
 }
@@ -109,7 +124,7 @@ function GuestDetails({children}){
 }
 
 function PracticeCheckout({items,subtotal,finish}){
-  const {whatsapp,instagram}=useBusiness()
+  const {name,whatsapp,instagram}=useBusiness()
   const [zones,setZones]=useState(null)
   const [area,select]=useState('')
   const [busy,wait]=useState(false)
@@ -147,8 +162,8 @@ function PracticeCheckout({items,subtotal,finish}){
   if(!zones.length)return <>
     <div className="row"><span>Subtotal</span><strong>{money(subtotal)}</strong></div>
     {practising?<p>Enable Test area under Orders &amp; delivery → Delivery settings to practise checkout.</p>:<>
-    <p>Please contact Hbee to confirm delivery options for your area.</p>
-    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact Hbee</a></>}
+    <p>Please contact {name} to confirm delivery options for your area.</p>
+    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact {name}</a></>}
   </>
   return <form className="admin guest" onSubmit={submit} autoComplete="off">
     <fieldset disabled={busy}>
@@ -317,6 +332,7 @@ function Detail({order:o,back,reload}){
       <span>{i.name}<small>{i.quantity} × {money(i.unit_price)}</small></span>
       <strong>{money(i.quantity*i.unit_price)}</strong>
     </div>)}
+    {o.discount_amount>0&&<p>Discount · {o.discount_code} −{money(o.discount_amount)}</p>}
     {o.preview_only?<p>Subtotal {money(o.subtotal)} · Delivery to be confirmed. No stock reserved. Do not ship.</p>:<Totals subtotal={o.subtotal} fee={o.delivery_fee}/>}
     <PrintOrder order={o}/>
     <h3>Deliver to</h3>
@@ -400,9 +416,9 @@ export default function Orders({back,reference}){
         <p>This order could not be found. Check the reference and try again.</p>
         <button className="button" onClick={list}>All orders</button>
       </section>:<>
-      <div className="orderTabs">{['Orders','Overview',...(testOrders?['Customers','Local inbox']:[]),'Delivery settings'].map(t=>
+      <div className="orderTabs">{['Orders','Overview','Customers',...(testOrders?['Local inbox']:[]),'Delivery settings'].map(t=>
         <button key={t} aria-pressed={tab===t} onClick={()=>{setTab(t);show('')}}>{t}</button>)}</div>
-      {tab==='Overview'?<BusinessOverview orders={orders} products={products} money={money}/>:tab==='Local inbox'&&testOrders?<LocalInbox orders={orders} low={low}/>:tab==='Customers'&&testOrders?<Customers orders={orders}/>:tab==='Delivery settings'?<>
+      {tab==='Overview'?<BusinessOverview orders={orders} products={products} money={money}/>:tab==='Local inbox'&&testOrders?<LocalInbox orders={orders} low={low}/>:tab==='Customers'?<Customers orders={orders}/>:tab==='Delivery settings'?<>
         <h2>Delivery settings</h2>
         <p>Fees apply to new checkouts only. Uncheck an area to hide it.</p>
         {zones.map(z=><AreaForm key={z.id} zone={z} reload={reload}/>)}

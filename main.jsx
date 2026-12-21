@@ -35,22 +35,23 @@ function Photo({product:p}) {
 }
 
 function CollectionGuide({group,category}){
-  const {whatsapp,instagram}=useBusiness()
+  const {name,whatsapp,instagram}=useBusiness()
   const groups=group?[group]:collections
   return <section className="collectionGuide">
     {!category&&<div className="ranges">{groups.map(g=><div key={g.id}>
       <h3>{g.title}</h3>
       <p>{g.categories.join(' · ')}</p>
     </div>)}</div>}
-    <p>Looking for a particular piece? Ask Hbee about current availability.</p>
-    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact Hbee <ArrowRight size={17}/></a>
+    <p>Looking for a particular piece? Ask {name} about current availability.</p>
+    <a className="button" href={whatsapp||instagram} target="_blank" rel="noreferrer">Contact {name} <ArrowRight size={17}/></a>
   </section>
 }
 
 function Brand(){
-  const {caption,name}=useBusiness()
+  const {caption,name,art}=useBusiness()
+  const [broken,setBroken]=useState(null)
   return <a className="brand" href="#" aria-label={name+" home"}>
-    <img src="/hbee-wordmark.svg" width="560" height="380" alt={name}/>
+    {art.logo&&broken!==art.logo?<img src={art.logo} onError={()=>setBroken(art.logo)} alt={name}/>:<strong>{name}</strong>}
     <span>{caption}</span>
   </a>
 }
@@ -114,7 +115,7 @@ function App(){
   })
   function finishOrder(receipt){
     if(receipt.preview){
-      const summary={link:receipt.link,saved:receipt.saved,reference:receipt.reference,subtotal:receipt.subtotal,
+      const summary={link:receipt.link,saved:receipt.saved,reference:receipt.reference,subtotal:receipt.subtotal,discount:receipt.discount,
         lines:items.map(i=>({...i,name:findProduct(i.id).name}))}
       setPreview(summary)
       try{sessionStorage.setItem('hbee-preview-receipt',JSON.stringify(summary))}catch{/* In-memory receipt still works. */}
@@ -147,9 +148,10 @@ function App(){
   function content(){
     if(page==='receipt'&&preview&&preview.reference===id)return <section className="wrap narrow">
       <h2>{preview.saved?'Order received':'Checkout preview complete'}</h2>
-      <p className="checkoutNotice">{preview.saved?'Thank you. Hbee has received your order. Save your reference below. No payment was taken, no stock was reserved and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to Hbee.'}</p>
+      <p className="checkoutNotice">{preview.saved?'Thank you. '+name+' has received your order. Save your reference below. No payment was taken, no stock was reserved and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to '+name+'.'}</p>
       <p>Reference · <strong>{preview.reference}</strong></p>
       {preview.lines.map(line=><p className="row" key={line.id}>{line.name} × {line.qty}<strong>{money(line.price*line.qty)}</strong></p>)}
+      {preview.discount&&<p className="row">Discount · {preview.discount.code} <strong>−{money(preview.discount.amount)}</strong></p>}
       <p className="row">Subtotal <strong>{money(preview.subtotal)}</strong></p>
       {preview.saved&&/^[a-f0-9]{64}$/.test(preview.link)&&<>
         <a className="button" href={'#track/'+preview.link}>Track my order</a>
@@ -200,7 +202,7 @@ function App(){
         <small>{p.collection && groupFor(p.collection)?.title+' · '}{p.category}</small><h2>{p.name}</h2>
         {p.purity&&<p>Gold purity · {p.purity}</p>}{p.description&&<p>{p.description}</p>}<p className="piecePrice">{priceLabel(p)}</p>
         <div className="actions">{eligible(p)?<button className="button" disabled={cart[id]>=Math.min(99,p.stock)} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
-        {cart[id]>=Math.min(99,p.stock)?'Stock limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:<a className="button" href={whatsapp?whatsapp+'?text='+encodeURIComponent('Hi Hbee! Could you tell me more about '+p.name+'?'):instagram} target="_blank" rel="noreferrer">Ask about this piece</a>}{favourite(p)}</div>
+        {cart[id]>=Math.min(99,p.stock)?'Stock limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:<a className="button" href={whatsapp?whatsapp+'?text='+encodeURIComponent('Hi '+name+'! Could you tell me more about '+p.name+'?'):instagram} target="_blank" rel="noreferrer">Ask about this piece</a>}{favourite(p)}</div>
       </div></div></section>
     if(page!=='checkout'&&page!=='bag')return <section className="wrap"><a href="#shop">Back to shop →</a></section>
     const checkout = page==='checkout' && count>0 && !stale
@@ -253,9 +255,9 @@ function App(){
       </div>
       <div className="support">
         {email&&<a href={'mailto:'+email}>{email}</a>}
-        <a href={instagram} target="_blank" rel="noreferrer">@{handle} ↗</a>
+        {handle&&<a href={instagram} target="_blank" rel="noreferrer">@{handle} ↗</a>}
         {whatsapp&&<a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp ↗</a>}
-        <a href={call}>Call {phone}</a>
+        {phone&&<a href={call}>Call {phone}</a>}
       </div>
     </footer>
   </>

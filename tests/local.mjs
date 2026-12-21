@@ -109,6 +109,7 @@ async function handle(req,res){
       const {order_key,event}=JSON.parse(body)
       const [order]=await query('select * from orders where id=$1',[order_key])
       const [{link}]=await query('select owner_tracking_link($1) as link',[order_key])
+      ;[order.brand]=await query('select name,caption from business_settings where id=1')
       order.order_items=await query('select * from order_items where order_id=$1',[order_key])
       if(path.endsWith('/local_notice')){
         order.order_events=await query('select status from order_events where order_id=$1',[order_key])
@@ -169,14 +170,27 @@ async function handle(req,res){
       if(!saved)throw Error()
       return send(saved)
     }
+    if(path==='/rest/v1/rpc/discount_quote'&&method==='POST'){
+      const {coupon,amount}=JSON.parse(body)
+      return send((await query('select discount_quote($1,$2) as result',[coupon,amount]))[0].result)
+    }
+    if(path==='/rest/v1/discount_codes'){
+      if(method==='GET')return send(await query('select * from discount_codes order by code'))
+      const p=JSON.parse(body)
+      const values=[p.percent,p.minimum,p.ends,p.active,p.revision]
+      const [saved]=method==='POST'?await query('insert into discount_codes(percent,minimum,ends,active,revision,code) values($1,$2,$3,$4,$5,$6) returning *',[...values,p.code]):
+        method==='PATCH'?await query('update discount_codes set percent=$1,minimum=$2,ends=$3,active=$4,revision=$5 where code=$6 and revision=$7 returning *',[...values,url.searchParams.get('code').slice(3),url.searchParams.get('revision').slice(3)]):[]
+      if(!saved)throw Error()
+      return send(saved)
+    }
     if(path==='/rest/v1/business_settings'){
       if(method==='GET')return send((await query('select * from business_settings'))[0])
       if(method!=='PATCH')throw Error()
       const p=JSON.parse(body)
       const [saved]=await query(`update business_settings set name=$1,caption=$2,description=$3,
-        phone=$4,chat=$5,handle=$6,email=$7,hours=$8,location=$9,threshold=$10,revision=$11
+        phone=$4,chat=$5,handle=$6,email=$7,hours=$8,location=$9,threshold=$10,revision=$11,stock_email=$13,images=coalesce($14,images),headline=coalesce($15,headline)
         where revision=$12 returning *`,[p.name,p.caption,p.description,p.phone,p.chat,p.handle,
-        p.email,p.hours,p.location,p.threshold,p.revision,url.searchParams.get('revision').slice(3)])
+        p.email,p.hours,p.location,p.threshold,p.revision,url.searchParams.get('revision').slice(3),p.stock_email??false,p.images?JSON.stringify(p.images):null,p.headline??null])
       if(!saved)throw Error()
       return send(saved)
     }
@@ -216,7 +230,7 @@ async function handle(req,res){
       return send(rows[0])
     }
     if(path.startsWith('/storage/v1/object/')){
-      const bucket=path.split('/').find(part=>['hero-photos','product-photos'].includes(part))
+      const bucket=path.split('/').find(part=>['hero-photos','product-photos','branding'].includes(part))
       if(!bucket)throw Error()
       const key=path.split('/').pop()
       if(method==='POST'){
@@ -237,7 +251,7 @@ async function handle(req,res){
       if(method==='GET'){
         const [row]=await query('select photo from storage.objects where name=$1 and bucket_id=$2',[key,bucket])
         if(!row?.photo)throw Error()
-        res.setHeader('content-type',row.photo[0]===137?'image/png':'image/jpeg')
+        res.setHeader('content-type',row.photo[0]===137?'image/png':row.photo[0]===82?'image/webp':'image/jpeg')
         return res.end(row.photo)
       }
     }

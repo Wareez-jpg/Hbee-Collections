@@ -14,7 +14,7 @@ const stages=['Received','Processing','Shipped','Delivered']
 const when=at=>new Date(at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})
 
 export default function Tracking({token}){
-  const {whatsapp,instagram}=useBusiness()
+  const {name,whatsapp,instagram}=useBusiness()
   const [order,setOrder]=useState()
   const [error,setError]=useState(false)
   const [notice,notify]=useState('')
@@ -50,7 +50,7 @@ export default function Tracking({token}){
   return <main className="tracking wrap narrow">
     {error?<p role="alert">We couldn’t refresh this order. Please try again.</p>:
       order===undefined?<p role="status">Looking up your order…</p>:
-      !order?<><h2>Tracking link unavailable</h2><p>This link may have expired. Contact Hbee with your order reference.</p></>:
+      !order?<><h2>Tracking link unavailable</h2><p>This link may have expired. Contact {name} with your order reference.</p></>:
       <>
 
         <div className="trackSeal">{order.fulfilment==='Shipped'?<Truck/>:<Package/>}</div>
@@ -76,12 +76,13 @@ export default function Tracking({token}){
           <h3>Order details</h3>
           {order.items?.map((item,i)=><p key={i}>{item.name} × {item.quantity}</p>)}
           <div className="row"><span>Delivery</span>{order.preview?'To be confirmed':money(order.delivery_fee)}</div>
+          {order.discount_amount>0&&<p className="row">Discount <strong>−{money(order.discount_amount)}</strong></p>}
           <p className="row"><strong>{order.preview?'Subtotal':'Order total'}</strong><strong>{money(order.total)}</strong></p>
           {order.payment==='test'&&<p>Payment · No charge</p>}
         </section>}
       </>}
     {(order||error)&&<button className="inline" disabled={busy} onClick={()=>reload(n=>n+1)}><RefreshCw size={16}/>{busy?'Refreshing…':'Refresh status'}</button>}
     <p><a href="#shop">Back to shop</a></p>
-    <p>Need help? <a href={whatsapp||instagram} rel="noreferrer">Contact Hbee</a></p>
+    <p>Need help? <a href={whatsapp||instagram} rel="noreferrer">Contact {name}</a></p>
   </main>
 }

@@ -115,3 +115,25 @@ Test orders produce pro forma invoices and unpaid acknowledgements only.
 The regular Add product and Edit product forms accept multiple photos at once,
 up to 20 total per piece. Make cover selects the storefront image. Remove stages
 a photo for removal. Save or publish to apply the gallery changes.
+
+## Stage 6C — Discount codes, customer follow-ups and low stock
+
+Apply supabase/migrations/20261221000100_stage6c.sql after the Trash migration
+before deploying. No discount is created by the migration. Payments stay off.
+
+- Admin → Discount codes creates or edits one percentage offer per code.
+  Choose a minimum merchandise value in NGN, an optional inclusive final day
+  in Nigeria and enabled or paused status. Customers enter one code before
+  order review. The hosted unpaid checkout verifies the discount on the server
+  against current product prices. Retrying a saved order keeps its original
+  discount. The separate reservation practice simulator still uses full prices.
+- Orders & delivery → Customers groups orders by email, separates test records
+  and allows approved administrators to mark or clear shared follow-ups.
+- Business settings → Low-stock email defaults to Off. The production cron
+  /api/low-stock is scheduled for 07:00 UTC (08:00 WAT). It uses the existing
+  server-only cron and Supabase credentials, RESEND_API_KEY and HBEE_ORDER_EMAIL.
+  The public contact address never receives alerts through this setting.
+  While testing, keep the recipient at the Resend test inbox. After enabling,
+  verify the first summary in that inbox. The digest handles up to 100 pending
+  pieces per day, retries temporary errors, and suppresses repeats until a piece
+  leaves and re-enters the low-stock range. Unpublished items are excluded.

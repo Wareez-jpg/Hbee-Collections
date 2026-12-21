@@ -5,6 +5,7 @@ import {isPaid,isPreview,paymentLabel,reportRows,reportCsv} from './reports'
 import './reports.css'
 
 export function SalesExport({orders,money}){
+  const {name}=useBusiness()
   const [preview,setPreview]=useState(false)
   const [from,start]=useState('')
   const [to,end]=useState('')
@@ -15,7 +16,7 @@ export function SalesExport({orders,money}){
     const blob=new Blob([reportCsv(rows,preview)],{type:'text/csv;charset=utf-8'})
     const a=document.createElement('a')
     a.href=URL.createObjectURL(blob)
-    a.download=['Hbee',preview?'test-orders':'sales',from||'start',to||'latest'].join('-')+'.csv'
+    a.download=[name.replace(/[^\p{L}\p{N}-]+/gu,'-'),preview?'test-orders':'sales',from||'start',to||'latest'].join('-')+'.csv'
     document.body.append(a)
     a.click()
     a.remove()
@@ -74,7 +75,7 @@ export function PrintOrder({order:o}){
         <tbody>{o.order_items.map(i=><tr key={i.product_id}><td>{i.name}</td><td>{i.quantity}</td>
           <td>{amount.format(i.unit_price)}</td><td>{amount.format(i.quantity*i.unit_price)}</td></tr>)}</tbody>
       </table>
-      <section><p>Subtotal · {amount.format(o.subtotal)}</p>
+      <section>{o.discount_amount>0&&<p>Discount · {o.discount_code} −{amount.format(o.discount_amount)}</p>}<p>Subtotal · {amount.format(o.subtotal)}</p>
         <p>Delivery · {o.preview_only?'To be confirmed':amount.format(o.delivery_fee)}</p>
         <strong>{o.preview_only?'Final total pending delivery quote':'Total · '+amount.format(o.total)}</strong>
         {paid&&<p>Paid · {amount.format(o.total)}</p>}

@@ -1,3 +1,4 @@
+import {readBrand} from '../server/branding.mjs'
 import {sendMail} from '../server/ownerEmail.mjs'
 import {simulatedUpdate} from '../server/customerUpdates.mjs'
 
@@ -12,7 +13,7 @@ export async function fulfil(input,rpc,settings,request=fetch){
   // Simulated shipping must never reach arbitrary customers, even with a verified domain.
   if(saved.email.toLowerCase()===settings.to.toLowerCase()){
     try{
-      const sent=await sendMail(settings,simulatedUpdate(saved),
+      const sent=await sendMail(settings,simulatedUpdate({...saved,brand:settings.brand}),
         'hbee/preview/'+saved.id+'/'+saved.event,request)
       notice=sent.id?'accepted':'failed'
     }catch{notice='failed'}
@@ -41,6 +42,6 @@ export default async function handler(req,res){
     if(!response.ok)throw Error('Update rejected')
     return response.json()
   }
-  try{return res.status(200).json(await fulfil(req.body,rpc,{key,to:to.trim()}))}
+  try{return res.status(200).json(await fulfil(req.body,rpc,{key,to:to.trim(),brand:await readBrand(url,apikey)}))}
   catch{return res.status(409).json({error:'Refresh the order and check your access.'})}
 }

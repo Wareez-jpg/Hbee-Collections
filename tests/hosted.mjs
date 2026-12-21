@@ -84,7 +84,69 @@ const outside=await submit({...order,attempt:randomUUID(),buyer:{...order.buyer,
 assert.equal((await fulfil({...start,id:outside.id,destination:'Cancelled'},rpc,settings,capture)).notice,'skipped')
 assert.equal(updates.length,2)
 console.log('PASS: private tracking, admin transitions, courier, email retry and test recipient restriction')
-await db.close()
+// Hosted customers and follow-ups remain private, including when a guessed order ID is supplied.
+await assert.rejects(asUser(other,'select followups()'),{code:'42501'})
+await assert.rejects(asUser(null,'select followups()'),{code:'42501'})
+assert.deepEqual((await asUser(admin,'select followups($1,true) as flags',[first.id]))[0].flags,['test:'+order.buyer.email])
+assert.deepEqual((await asUser(admin,'select followups($1,false) as flags',[first.id]))[0].flags,[])
+await assert.rejects(asUser(null,'select * from discount_codes'),{code:'42501'})
+await assert.rejects(asUser(other,"insert into discount_codes(code,percent) values ('SAVE',15)"),{code:'42501'})
+await asUser(admin,"insert into discount_codes(code,percent,minimum) values ('SAVE',15,1000)")
+const quote=async amount=>(await asUser(null,"select discount_quote('save',$1) as saving",[amount]))[0].saving
+assert.equal(await quote(999),null)
+assert.equal(Number(await quote(1000)),150)
+const discounted={...order,attempt:randomUUID(),discount:{code:'SAVE',amount:150}}
+assert.equal(validateInput({...discounted,discount:{code:'SAVE',amount:-1}}),null)
+await assert.rejects(submit({...discounted,discount:{code:'SAVE',amount:800}}),/Check discount/)
+const reduced=await submit(discounted)
+assert.equal(reduced.subtotal,850)
+assert.equal(reduced.discount_amount,150)
+assert.equal((await tracked(reduced.link)).total,850)
+assert.equal((await tracked(reduced.link)).discount_amount,150)
+assert.match((await import('../server/customerUpdates.mjs')).simulatedUpdate({...reduced,event:'Delivered'}).text,/Discount/)
+assert.match(ownerMessage({...reduced,payment:'test'},reduced.items,'https://example.test').text,/Discount · SAVE/)
+await asUser(admin,"update discount_codes set active=false")
+assert.equal(await quote(1000),null)
+assert.equal((await submit(discounted)).subtotal,850)
+await assert.rejects(submit({...discounted,attempt:randomUUID()}),/Check discount/)
+await assert.rejects(submit({...discounted,discount:undefined}),/Changed request/)
+await asUser(admin,"update discount_codes set active=true,ends=current_date-2")
+assert.equal(await quote(1000),null)
+console.log('PASS: private hosted follow-ups and discounts, minimum, expiration, pause, forgery rejection, retry and tracking')
+const {stockDigest}=await import('../api/low-stock.js')
+const notices=async()=> (await db.query('select * from stock_digest()')).rows
+await assert.rejects(asUser(admin,'select * from stock_digest()'),{code:'42501'})
+assert.deepEqual(await notices(),[])
+await asUser(admin,'update business_settings set stock_email=true,threshold=1')
+assert.deepEqual(await notices(),[])
+await asUser(admin,'update business_settings set threshold=2')
+const [notice]=await notices()
+assert.equal(notice.name,'Stud Earrings')
+const digestClient={
+  rpc:async()=>({data:await notices()}),
+  from:()=>({update:()=>({in:async(_,ids)=>db.query('update stock_notices set accepted=true where event_id=any($1)',[ids])})})
+}
+const sentKeys=[]
+const sendDigest=()=>stockDigest(digestClient,{key:'fake',to:'owner@example.test'},async(_,req)=>{
+  const mail=JSON.parse(req.body)
+  assert.deepEqual(mail.to,['owner@example.test'])
+  assert.match(mail.text,/Stud Earrings — 2 left/)
+  sentKeys.push(req.headers['Idempotency-Key'])
+  return sentKeys.length===1?new Response(null,{status:429}):Response.json({id:'ok'})
+})
+assert.equal(await sendDigest(),1)
+assert.equal(sentKeys.length,2)
+assert.equal(sentKeys[0],sentKeys[1])
+assert.equal(await sendDigest(),0)
+for(const n of [1,4,2]){
+  await asUser(admin,'update products set stock=$1 where id=$2',[n,product.id])
+  assert.equal((await notices()).length,n===2?1:0)
+}
+assert.notEqual((await notices())[0].event_id,notice.event_id)
+await asUser(admin,'update business_settings set stock_email=false')
+assert.deepEqual(await notices(),[])
+console.log('PASS: owner-only stock digest, opt-in threshold, retry, suppression and restock')
+
 console.log('PASS: unpaid hosted checkout, duplicate prevention, owner access, notification and unchanged stock')
 
 const sent=[]
@@ -132,3 +194,32 @@ assert.match(logs.slice(2).join(' '),/owner HTTP 403/)
 assert.match(logs.slice(2).join(' '),/receipt test inbox only/)
 assert(!logs.join('').includes('@'))
 console.log('PASS: separate email diagnostics and idempotent retry')
+
+const logo=randomUUID()+'.png'
+const addLogo="insert into storage.objects(bucket_id,name) values ('branding',$1)"
+await assert.rejects(asUser(other,addLogo,[logo]),{code:'42501'})
+await asUser(admin,addLogo,[logo])
+const brand={name:'A & B <Shop>',caption:'Gold & silver'}
+await asUser(admin,"update business_settings set name=$1,caption=$2,images=$3,headline='New headline' where id=1",
+  [brand.name,brand.caption,JSON.stringify({logo})])
+const [publicBrand]=await asUser(null,'select * from business_settings')
+assert.equal(publicBrand.images.logo,logo)
+assert.equal(publicBrand.headline,'New headline')
+const removeLogo="delete from storage.objects where bucket_id='branding' and name=$1 returning name"
+assert.equal((await asUser(admin,removeLogo,[logo])).length,0)
+await asUser(admin,"update business_settings set images='{}'")
+assert.equal((await asUser(admin,removeLogo,[logo])).length,1)
+await db.close()
+const branded=[]
+await notifyOrder(first,sandbox.to,{...sandbox,brand},'https://example.test',async(url,options)=>{
+  branded.push(JSON.parse(options.body))
+  return {ok:true,json:async()=>({id:'mock'})}
+},()=>{})
+assert.equal(branded.length,2)
+for(const mail of branded){
+  assert.ok(mail.subject.startsWith(brand.name))
+  assert.ok(mail.html.includes('A &amp; B &lt;Shop&gt;'))
+  assert.ok(mail.html.includes('Gold &amp; silver'))
+  assert.ok(!mail.html.includes('<Shop>'))
+}
+console.log('PASS: editable branding, protected artwork and escaped order emails')

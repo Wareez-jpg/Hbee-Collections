@@ -62,7 +62,7 @@ const types=[
 export function respond(input,previous={},list=products,code=currency){
   const raw=input.toLowerCase().trim().replace(/\bear[ -]rings?\b/g,'earrings')
   const clarify=()=>({state:{...previous,asked:true},message:'What would you like to see? You can also enter a budget.',choices:['Necklaces','Earrings','Rings','Show all']})
-  if(/^(hi|hello|hey|help|hi hbee|hey hbee|good (morning|afternoon|evening))[!?. ]*$/.test(raw))return clarify()
+  if(/^(hi|hello|hey|help|good (morning|afternoon|evening))[!?. ]*$/.test(raw))return clarify()
   // "under 18k" is a price. Only read shorthand as purity before a piece or metal.
   const purity=[...raw.matchAll(/\b(18|21|22|24)\s*(?:karats?|carats?|kt|k(?=\s+(?:gold|studs?|hoops?|necklaces?|earrings?|rings?|bracelets?|bangles?|anklets?|sets?|chains?|pendants?|jewellery)\b))\b(?:\s+gold(?! bars?))?/g)]
     .find(m=>!/(?:under|below|budget|maximum|less than|up to|₦|ngn|<)\s*$/.test(raw.slice(0,m.index)))
@@ -107,7 +107,7 @@ export function respond(input,previous={},list=products,code=currency){
 
   const noMatch = message=>({state,message,items:[]})
   if(state.limit?.invalid) return noMatch(code?
-    'I can’t verify a match within that budget. Enter one amount in '+code+' or contact Hbee.':
+    'I can’t verify a match within that budget. Enter one amount in '+code+' or contact us.':
     'I can’t verify a match within your budget. The shop hasn’t configured prices and currency yet.')
   const matches=list.filter(p=>{
     if(p.published===false || p.archived || p.hidden || p.soldOut || p.available===false || p.stock<=0) return false

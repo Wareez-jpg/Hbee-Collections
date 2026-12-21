@@ -48,12 +48,12 @@ export function overview(orders,products,now=new Date(),threshold=2){
 export function customers(orders){
   const groups=new Map()
   for(const order of orders){
-    const test=order.payment==='test'
+    const test=isPreview(order)
     const key=(test?'test:':'sales:')+order.email.trim().toLowerCase()
     if(!groups.has(key))groups.set(key,{key,test,orders:[],sales:0})
     const record=groups.get(key)
     record.orders.push(order)
-    if(order.payment==='paid'&&order.fulfilment==='Delivered')record.sales++
+    if(isSale(order))record.sales++
   }
   return [...groups.values()].map(r=>{
     r.orders.sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))

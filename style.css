@@ -194,7 +194,7 @@ header nav{font-size:14px}
 .scene img{width:100%;height:100%;object-fit:cover;object-position:78% center}
 .hero:after{content:'';z-index:-1;background:linear-gradient(0deg,#130b06de,#130b067a 43%,transparent 85%)}
 .sample{display:grid;place-items:center;overflow:hidden;background:#2a1b14}
-.tile{position:absolute;width:max(100vw,clamp(440px,120vw,560px));aspect-ratio:1;background:url(/samples.png) no-repeat;background-size:202%}
+.tile{position:absolute;width:max(100vw,clamp(440px,120vw,560px));aspect-ratio:1;background-repeat:no-repeat;background-size:202%}
 .slideTools{position:absolute;right:5%;bottom:15px;display:flex;align-items:center;background:#140e09aa;color:white;border-radius:24px;letter-spacing:1px;font-size:13px;font-variant-numeric:tabular-nums}
 .slideTools button{display:grid;place-items:center;width:44px;height:44px;border-radius:50%}
 .slideTools button:hover{background:#ffffff26}
@@ -208,7 +208,7 @@ header nav{font-size:14px}
 @media(prefers-reduced-motion:reduce){.scene{transition:none}}
 
 header .tools .themeSwitch{position:static;width:clamp(36px,11vw,44px)}
-.scene:not(.sample) img:not([src="/hero.png"]){object-position:center}
+.scene:not(.sample) img:not(.cover){object-position:center}
 .slidePlaceholder{display:grid;place-items:center;height:100%;background:#291d16}
 
 .home{min-height:0}
@@ -234,3 +234,6 @@ header .tools .themeSwitch{position:static;width:clamp(36px,11vw,44px)}
 .promotion{display:flex;align-items:center;justify-content:center;gap:12px;padding:11px 5%;min-height:44px;background:var(--gold);color:#201b12;font-size:14px;text-align:center;font-weight:600;overflow-wrap:anywhere}
 .promotion svg{flex-shrink:0}
 .promotion+.promotion{border-top:1px solid #201b1233}
+.brand strong{font:clamp(20px,5vw,34px)/1.1 var(--display);text-align:center;overflow-wrap:anywhere;max-width:100%}
+.brand img{max-height:125px;object-fit:contain}
+.hero h1{overflow-wrap:anywhere}

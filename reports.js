@@ -32,10 +32,10 @@ function csvCell(value){
   return '"'+text.replaceAll('"','""')+'"'
 }
 export function reportCsv(rows,preview){
-  const header=[preview?'Test order date':'Delivery date','Order reference','Payment','Fulfilment','Pieces','Quantity','Merchandise (NGN)','Delivery (NGN)','Total (NGN)']
+  const header=[preview?'Test order date':'Delivery date','Order reference','Payment','Fulfilment','Pieces','Quantity','Discount code','Discount (NGN)','Merchandise (NGN)','Delivery (NGN)','Total (NGN)']
   const data=rows.map(({date,order:o})=>[date,o.reference,paymentLabel(o),o.fulfilment,
     o.order_items.map(i=>i.name+' × '+i.quantity).join(' | '),
-    o.order_items.reduce((n,i)=>n+Number(i.quantity),0),Number(o.subtotal).toFixed(2),
+    o.order_items.reduce((n,i)=>n+Number(i.quantity),0),o.discount_code,Number(o.discount_amount||0).toFixed(2),Number(o.subtotal).toFixed(2),
     o.preview_only?'Unquoted':Number(o.delivery_fee).toFixed(2),
     o.preview_only?'Pending':Number(o.total).toFixed(2)])
   return '\uFEFF'+[header,...data].map(row=>row.map(csvCell).join(',')).join('\r\n')+'\r\n'

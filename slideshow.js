@@ -2,7 +2,7 @@ import {visibleSlides} from './carousel'
 import {client,checked} from './productStore'
 
 export const originals={
-  cover:{src:'/hero.png',alt:'Hbee jewellery'},
+  cover:{cover:true},
   coin:{tile:'right top',alt:'Coin pendant and chain'},
   wave:{tile:'left bottom',alt:'Wave rings'},
   links:{tile:'right bottom',alt:'Oval link bracelet'},

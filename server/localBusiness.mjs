@@ -1,3 +1,4 @@
+import {localBrand} from './branding.mjs'
 import {sendMail} from './ownerEmail.mjs'
 import {isPlaceholder} from '../storefront.js'
 
@@ -52,10 +53,11 @@ export async function processStock(db,settings,request){
     await db.query('delete from local_stock_alerts where event_id=$1',[event.event_id])
     return 'skipped'
   }
-  const message={subject:'[TEST] Hbee Collections — Low stock',
+  const brand=await localBrand(db)
+  const message={subject:'[TEST] '+brand.name+' — Low stock',
     text:'Local test alert. At the last low-stock threshold, '+event.name+' had '+event.units+
       ' left. Check current stock in Products before restocking. http://127.0.0.1:5232/#admin'}
-  const result=await sendMail(settings,message,'hbee/test-stock/'+event.event_id,request)
+  const result=await sendMail({...settings,brand},message,'hbee/test-stock/'+event.event_id,request)
   await db.query(`update local_stock_alerts set accepted=$2, attempts=case when $3 then attempts else 4 end
     where event_id=$1`,[event.event_id,!!result.id,!!result.retry])
   return result.id?'accepted':result.retry&&event.attempts<4?'pending':'failed'
