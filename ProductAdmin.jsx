@@ -1,3 +1,4 @@
+import {accessStatus} from './staffEnvironment'
 import Staff,{Maintenance} from './Staff'
 import './bulk.css'
 import {maxPhotos,productPaths} from './gallery'
@@ -15,7 +16,7 @@ import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
 import {Camera,ChevronRight,Plus,ArrowLeft} from 'lucide-react'
-import {client,checked,catalogueRows,changeTrash,saveProduct,preparePhoto,usePhoto} from './productStore'
+import {client,checked,staffSandbox,catalogueRows,changeTrash,saveProduct,preparePhoto,usePhoto} from './productStore'
 import {currency} from './shopSettings'
 import './admin.css'
 
@@ -275,15 +276,16 @@ export default function ProductAdmin({route}){
       // Query after the auth callback releases its session lock.
       setTimeout(async()=>{
         try{
-          const allowed=checked(await client.rpc('my_staff_role'))
+          const {data:allowed,error}=await client.rpc('my_staff_role')
           if(current===version){
-            const approved=['sales','owner','developer'].includes(allowed)
+            const result=accessStatus(allowed,error)
+            const approved=result==='approved'
             setRole(allowed)
             if(allowed!=='owner')setGallery(false)
             setUser(approved?session.user:null)
-            setStatus(approved?'approved':'denied')
+            setStatus(result)
           }
-        }catch{if(current===version)setStatus('denied')}
+        }catch{if(current===version)setStatus('unavailable')}
       },0)
     })
     const check=async()=>{
@@ -292,7 +294,8 @@ export default function ProductAdmin({route}){
       if(!session.session||current!==version)return
       const {data:next,error}=await client.rpc('my_staff_role')
       if(current!==version)return
-      if(error||!['owner','sales','developer'].includes(next))setStatus('denied')
+      const result=accessStatus(next,error)
+      if(result!=='approved')setStatus(result)
       else {setUser(session.session.user);setStatus('approved');setRole(next);if(next!=='owner')setGallery(false)}
     }
     window.addEventListener('focus',check)
@@ -313,9 +316,13 @@ export default function ProductAdmin({route}){
   }
   return <main className="admin wrap narrow">
     <div className="row"><a href="#shop">← Shop</a>
-      {['approved','denied'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
+      {['approved','denied','missing','unavailable'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
+    {staffSandbox&&<p><strong>Staff preview</strong> · Fictional data only. Use a preview login, never your live password.</p>}
+    {import.meta.env.DEV&&import.meta.env.VITE_LOCAL_SESSION&&<p>Local practice · Use a test account only.</p>}
     {!client?<p>Admin sign-in is unavailable. Check your store settings.</p>:
       status==='checking'?<p>Checking access…</p>:
+      status==='missing'?<p role="alert">Sign-in succeeded, but this database has no staff roles installed. Use the isolated staff preview to test permissions.</p>:
+      status==='unavailable'?<p role="alert">Unable to check staff permissions. Check your connection and retry.</p>:
       status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
       status==='approved'?<>
         {!permitted?<section><h2>Access denied</h2><p>Your role cannot open this section.</p><a href="#admin">Back to dashboard</a></section>:

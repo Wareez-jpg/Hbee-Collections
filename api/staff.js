@@ -1,3 +1,4 @@
+import {previewAllowed} from '../staffEnvironment.js'
 import {createClient} from '@supabase/supabase-js'
 
 const roles=['sales','developer']
@@ -36,7 +37,12 @@ export async function staffRequest(req,origin,backend){
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store')
-  const {VITE_SUPABASE_URL:url,SUPABASE_SERVICE_ROLE_KEY:key,STAFF_SITE_ORIGIN:configured,VERCEL_ENV}=process.env
+  const {VITE_SUPABASE_URL:url,STAFF_SITE_ORIGIN:configured,VERCEL_ENV,VERCEL_GIT_COMMIT_REF}=process.env
+  const preview=VERCEL_ENV==='preview'
+  if(!previewAllowed(VERCEL_ENV,VERCEL_GIT_COMMIT_REF,url))return res.status(503).json({error:'Preview project mismatch.'})
+  const key=preview?process.env.STAFF_PREVIEW_SECRET:process.env.SUPABASE_SERVICE_ROLE_KEY
+  if(preview&&['invite','activate'].includes(req.body?.action))
+    return res.status(403).json({error:'Use the isolated preview accounts. Email invitations are disabled.'})
   const origin=configured||(VERCEL_ENV==='production'?'https://hbee-collections.vercel.app':'')
   if(!url||!key||!origin||!/^https:\/\/[a-z0-9.-]+$/i.test(origin)||req.headers.host!==new URL(origin).host)
     return res.status(503).json({error:'Staff management is not configured.'})

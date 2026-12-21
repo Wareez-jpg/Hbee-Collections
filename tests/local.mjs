@@ -19,7 +19,7 @@ const retryAfter=checkoutLimit()
 const orders=process.argv.includes('--orders')
 const mail=orders&&process.argv.includes('--owner-email')?loadMailSettings():null
 const sample=orders && process.argv.includes('--sample')
-const port=mail?5232:orders?5186:5202
+const port=mail?5232:process.argv.includes('--default-port')?5195:orders?5186:5202
 const origin='http://127.0.0.1:'+port
 const api='http://127.0.0.1:'+(port+1)
 // Bind first so a second dev server cannot open the same PostgreSQL files.

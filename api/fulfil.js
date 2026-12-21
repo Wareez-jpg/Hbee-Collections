@@ -26,6 +26,7 @@ export async function fulfil(input,rpc,settings,request=fetch){
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store')
+  if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='codex/staff-permissions')return res.status(403).end()
   const {authorization,host,origin}=req.headers
   if(req.method!=='POST'||origin!=='https://'+host||!req.headers['content-type']?.startsWith('application/json')
     ||!/^Bearer [^ ]+$/.test(authorization||''))return res.status(403).end()

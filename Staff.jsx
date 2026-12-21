@@ -1,6 +1,6 @@
 import {inviteFromFragment} from './invite'
 import React,{useEffect,useState} from 'react'
-import {client,checked} from './productStore'
+import {client,checked,staffSandbox} from './productStore'
 
 const labels={owner:'Owner',sales:'Sales Manager',developer:'Developer'}
 async function request(action,values={}){
@@ -46,7 +46,7 @@ export default function Staff(){
     <p>Sales Managers handle products and orders. Developers can check technical status only.</p>
     <p role="status">{busy?'Working…':message}</p>
     {!data?<button disabled={busy} onClick={()=>run('list')}>Refresh</button>:<>
-      <form onSubmit={e=>{
+      {staffSandbox?<p>Test accounts only. Email invitations are disabled in this preview.</p>:<form onSubmit={e=>{
         e.preventDefault()
         const form=e.currentTarget
         const values=Object.fromEntries(new FormData(form))
@@ -58,7 +58,7 @@ export default function Staff(){
           <Role/>
           <button className="button">Send invitation</button>
         </fieldset>
-      </form>
+      </form>}
       <div className="row"><h3>Team</h3><button className="inline" disabled={busy} onClick={()=>run('list')}>Refresh</button></div>
       {data.people.map(p=><fieldset key={p.id} disabled={busy}>
         <strong>{p.name}</strong><div>{p.email}</div>

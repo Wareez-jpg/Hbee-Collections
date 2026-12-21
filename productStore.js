@@ -1,10 +1,13 @@
+import {testProject} from './staffEnvironment'
 import {saveGallery} from './gallery'
 import {practising} from './practice'
 import {shopPieces} from './storefront'
 import {createClient} from '@supabase/supabase-js'
 import {useEffect,useState} from 'react'
 
-const url=import.meta.env.VITE_SUPABASE_URL
+export const staffSandbox=import.meta.env.VITE_STAFF_SANDBOX===true
+const project=import.meta.env.VITE_SUPABASE_URL
+const url=staffSandbox&&project!==testProject?undefined:project
 const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const configured=Boolean(url || key)
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || /^http:\/\/127\.0\.0\.1:\d+$/.test(url)

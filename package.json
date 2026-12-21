@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 5195 --strictPort",
-    "dev:hbee-dev": "npm run dev",
+    "dev": "node tests/local.mjs --orders --sample --ephemeral --default-port",
+    "dev:hbee-dev": "vite --host 127.0.0.1 --port 5195 --strictPort",
     "dev:practice": "node tests/local.mjs --orders --sample",
     "build": "vite build",
     "dev:staff": "node tests/local.mjs --orders --sample --ephemeral",

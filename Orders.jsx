@@ -7,15 +7,15 @@ import {deliveryChoices} from './storefront'
 import {useBusiness} from './BusinessSettings'
 import React,{useState,useEffect} from 'react'
 import {ChevronRight,ArrowLeft} from 'lucide-react'
-import {client,checked,catalogueRows} from './productStore'
+import {client,checked,catalogueRows,staffSandbox} from './productStore'
 import {priceLabel} from './finder'
 import './orders.css'
 
 // Only the isolated test server supplies this boolean. Never point test sales at Supabase.
 export const testOrders=import.meta.env.DEV && import.meta.env.VITE_ORDER_TEST===true &&
-  ['http://127.0.0.1:5187','http://127.0.0.1:5233'].includes(import.meta.env.VITE_SUPABASE_URL)
+  ['http://127.0.0.1:5187','http://127.0.0.1:5196','http://127.0.0.1:5233'].includes(import.meta.env.VITE_SUPABASE_URL)
 const hosted=import.meta.env.PROD && Boolean(client)
-const mailEnabled=hosted || testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
+const mailEnabled=hosted&&!staffSandbox || testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
 // Optional owner-only view for a development database after its migration.
 export const orderAdmin=hosted || testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
 export const money=value=>priceLabel({price:Number(value)},'NGN')
@@ -63,7 +63,7 @@ function GuestPreview({items,subtotal,finish}){
     wait(true)
     fail('')
     try{
-      if(hosted){
+      if(hosted&&!staffSandbox){
         const attempt=sessionStorage.attempt||crypto.randomUUID()
         sessionStorage.attempt=attempt
         const response=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -107,7 +107,7 @@ function GuestPreview({items,subtotal,finish}){
     </div>
     {error&&<p role="alert">{error}</p>}
     {!buyer&&<button className="button" type="submit" disabled={busy} form="guest-details">Review order</button>}
-    {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':hosted?'Place unpaid order':'Complete preview'}</button>}
+    {buyer&&<button className="button" onClick={complete} disabled={busy}>{busy?'Checking availability…':hosted&&!staffSandbox?'Place unpaid order':'Complete preview'}</button>}
   </>
 }
 

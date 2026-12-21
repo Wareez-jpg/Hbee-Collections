@@ -12,9 +12,15 @@ The staff migration is separate from Stage 6C and branding.
 
 The public catalogue, branding and normal customer features remain public. Managers see individual order amounts and customer details for fulfilment. They have no report dashboard, discount administration, business identity controls, staff controls or direct payment writes. No role can manufacture a successful payment. Revocation blocks new privileged requests, including those with an existing session. Previously downloaded content cannot be recalled. The dashboard rechecks access on navigation, focus and every minute.
 
+## Isolated Vercel preview
+
+Only codex/staff-permissions uses Hbee-staff-preview. Use the [branch alias](https://hbee-collections-git-codex-staff-permissions-wareez-jpg1.vercel.app/#admin) so the server can check the exact origin. Sign in with owner@example.com, sales@example.com or developer@example.com and the corresponding random password outside Git. These are fictional accounts with separate data. The preview disables outgoing invitations, payment and order submission. Use seeded orders to test fulfilment. Revoking a test login persists until a database administrator restores it.
+
+The branch requires its own VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_STORE_CURRENCY, STAFF_SITE_ORIGIN and server-only STAFF_PREVIEW_SECRET. Never use the production server secret for previews.
+
 ## Isolated development
 
-Run `npm run dev:staff` and open http://127.0.0.1:5186/#admin. The in-memory test database resets on exit. Stop any other practice server on ports 5186 and 5187 first.
+Run `npm run dev` for isolated local practice at http://127.0.0.1:5195/#admin, or `npm run dev:staff` and open http://127.0.0.1:5186/#admin. The in-memory test database resets on exit. Stop any other practice server on ports 5186 and 5187 first.
 
 | Login | Disposable password |
 | --- | --- |
