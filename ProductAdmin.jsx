@@ -1,4 +1,5 @@
 import './bulk.css'
+import {maxPhotos,productPaths} from './gallery'
 import Measurements from './Measurements'
 import {measurementIssue,measurements} from './bulk'
 import {isPlaceholder} from './storefront'
@@ -6,12 +7,13 @@ import {canPractise,practising,switchPractice} from './practice'
 import {tagGroups,purities} from './attributes'
 import AdminWelcome from './AdminWelcome'
 import Orders,{orderAdmin} from './Orders'
+import {DisplayEditor} from './HomeDisplay'
 import BusinessSettings from './BusinessSettings'
 import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
 import {Camera,ChevronRight,Plus,ArrowLeft} from 'lucide-react'
-import {client,checked,catalogueRows,deleteArchived,saveProduct,preparePhoto,usePhoto} from './productStore'
+import {client,checked,catalogueRows,deleteProduct,saveProduct,preparePhoto,usePhoto} from './productStore'
 import {currency} from './shopSettings'
 import './admin.css'
 
@@ -23,27 +25,41 @@ function Thumbnail({path}){
   return <img src={photo.src} alt="Product"/>
 }
 
+function NewPhoto({blob}){
+  const [url,setUrl]=useState(null)
+  useEffect(()=>{
+    const src=URL.createObjectURL(blob)
+    setUrl(src)
+    return ()=>URL.revokeObjectURL(src)
+  },[blob])
+  return url?<img src={url} alt="New product photo"/>:null
+}
+
 function Editor({item,finish,attributes}){
   const [size,setSize]=useState(item)
-  const [file,setFile]=useState(null)
-  const [preview,setPreview]=useState(null)
+  const [gallery,setGallery]=useState(()=>productPaths(item).map(path=>({path})))
+  const [photoMessage,report]=useState('')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [group,setGroup]=useState(item.collection || '')
   const [stock,setStock]=useState(String(item.stock??0))
-  useEffect(()=>{
-    if(!file)return
-    const src=URL.createObjectURL(file)
-    setPreview(src)
-    return ()=>URL.revokeObjectURL(src)
-  },[file])
   async function choose(event){
-    const selected=event.target.files[0]
-    if(!selected)return
-    setBusy(true);setError('')
-    try{setFile(await preparePhoto(selected))}
-    catch{setError('Choose a JPEG, PNG or WebP image up to 20 MB.')}
-    finally{setBusy(false);event.target.value=''}
+    const files=Array.from(event.target.files)
+    event.target.value=''
+    if(!files.length)return
+    if(files.length+gallery.length>maxPhotos)return report('Choose up to '+(maxPhotos-gallery.length)+' more photos.')
+    setBusy(true)
+    setError('')
+    const additions=[],failed=[]
+    try{
+      for(const file of files){
+        report('Preparing '+(additions.length+failed.length+1)+' of '+files.length+'…')
+        try{additions.push({id:crypto.randomUUID(),blob:await preparePhoto(file)})}
+        catch{failed.push(file.name)}
+      }
+      setGallery([...gallery,...additions])
+      report(failed.length?'Could not read '+failed.join(', ')+'. Try JPEG, PNG or WebP up to 20 MB each.':'')
+    }finally{setBusy(false)}
   }
   async function save(event){
     event.preventDefault()
@@ -56,16 +72,17 @@ function Editor({item,finish,attributes}){
     if(!name)return setError('Add a product name.')
     if(published && (name===item.product_code||isPlaceholder(name)))return setError('Enter a real product name.')
     if(published && measurementIssue(size))return setError(measurementIssue(size))
-    if(published && (!Number(stock)||(!file&&!item.photo_path)))
+    if(published && (!Number(stock)||!gallery.length))
       return setError('Add a photo and at least one item in stock before publishing.')
     setBusy(true);setError('')
     try{
-      await saveProduct(item,{...measurements(size),name,stock:Number(stock),published,archived,
+      const cleaned=await saveProduct(item,{...measurements(size),name,stock:Number(stock),published,archived,
         ...(form.has('attributes')?{finder_tags:form.getAll('tag'),purity:form.get('purity')||''}:{}),
         description:form.get('description').trim(),category:form.get('category'),collection:group,
         price:currency?(form.get('price')?Number(form.get('price')):null):item.price??null
-      },file)
-      if(archived)finish('Archived. Hidden from the shop.')
+      },gallery)
+      if(!cleaned)finish('Product saved. Some unused photos may still need removal from storage.')
+      else if(archived)finish('Archived. Hidden from the shop.')
       else if(published)finish('Published to the shop.')
       else if(!Number(stock) && (item.published || item.sold_out))finish('Sold out. Hidden from the shop.')
       else finish('Draft saved. Hidden from the shop.')
@@ -78,7 +95,7 @@ function Editor({item,finish,attributes}){
     setError('')
     try{
       if(remove){
-        const cleaned=await deleteArchived(item)
+        const cleaned=await deleteProduct(item)
         finish(cleaned?'Product deleted.':'Product deleted. Its photo may still need removal from storage.')
       }else{
         checked(await client.from('products').update({archived:false,published:false})
@@ -103,12 +120,19 @@ function Editor({item,finish,attributes}){
     <fieldset disabled={busy}>
       <button className="inline" type="button" onClick={()=>finish('')}><ArrowLeft size={18}/> Products</button>
       <h2>{item.id?'Edit product':'New product'}</h2>
-      <label className="upload">{preview?<img src={preview} alt="New photo"/>:<Thumbnail path={item.photo_path}/>}
-        <span>{file||item.photo_path?'Replace photo':'Add photo'}<small>JPEG, PNG or WebP · 20 MB max</small></span>
-        <input type="file" aria-label="Product photo" accept="image/jpeg,image/png,image/webp" onChange={choose}/>
-      </label>
       {item.product_code&&<small>{item.product_code}</small>}
-      <div className="angleList">{item.angle_paths?.map(path=><Thumbnail key={path} path={path}/>)}</div>
+      <h3>Product photos · {gallery.length}/{maxPhotos}</h3>
+      <div className="productGallery">{gallery.map((photo,i)=><div key={photo.path||photo.id}>
+        {photo.path?<Thumbnail path={photo.path}/>:<NewPhoto blob={photo.blob}/>}
+        {i===0?<strong>Cover photo</strong>:<button type="button" onClick={()=>setGallery([photo,...gallery.filter(p=>p!==photo)])}>Make cover</button>}
+        <button type="button" className="danger" aria-label={'Remove photo '+(i+1)} onClick={()=>{setGallery(gallery.filter(p=>p!==photo));report('')}}>Remove</button>
+      </div>)}</div>
+      {gallery.length<maxPhotos&&<label className="upload"><Camera/>
+        <span>{gallery.length?'Add more photos':'Add photos'}<small>Select multiple · JPEG, PNG or WebP · 20 MB each</small></span>
+        <input type="file" multiple aria-label="Product photos" accept="image/jpeg,image/png,image/webp" onChange={choose}/>
+      </label>}
+      <small>Save the product to apply photo changes. The cover appears in the shop.</small>
+      {photoMessage&&<p role="status">{photoMessage}</p>}
       <label>Product name<input name="name" required maxLength={100} defaultValue={item.name}/></label>
       <label>Collection<select value={group} onChange={e=>{setGroup(e.target.value);setSize({...size,category:''})}}>
         <option value="">Unconfirmed · Shop All only</option>
@@ -151,6 +175,20 @@ function Editor({item,finish,attributes}){
 }
 
 function Inventory(){
+  const [deleting,setDeleting]=useState(false)
+  async function remove(p){
+    if(!window.confirm('Permanently delete “'+p.name+'”'+(p.product_code?' ('+p.product_code+')':'')+' and its photos? This cannot be undone.'))return
+    setDeleting(true)
+    try{
+      const cleaned=await deleteProduct(p)
+      finish(cleaned?'Product deleted.':'Product deleted. Some photos may need removal from storage.')
+    }catch(error){
+      if(['23001','23503'].includes(error.code)){
+        finish(p.archived?'This piece has order history. Keep it archived.':'This piece has order history. Open it and choose Save and archive to hide it.')
+      }else if(error.code==='P0002')finish('Product changed. Check the latest details before deleting.')
+      else finish('Could not confirm deletion. Check your connection and refresh.')
+    }finally{setDeleting(false)}
+  }
   const [bulk,openBulk]=useState(false)
   const [filter,setFilter]=useState('All')
   const [rows,setRows]=useState(null)
@@ -189,9 +227,11 @@ function Inventory(){
     <p role="status">{message||(!rows?'Loading…':!rows.length?'Add your first product.':'')}</p>
     {message.startsWith('Published')&&<a className="inline" href="#shop">View shop →</a>}
     {visible?.length===0&&rows.length>0&&<p>No products in this view.</p>}
-    {visible?.map(p=><button key={p.id} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
+    {visible?.map(p=><div key={p.id} className="inventoryItem"><button disabled={deleting} className="productRow" onClick={()=>{edit(p);window.scrollTo(0,0)}}>
       <Thumbnail path={p.photo_path}/><span>{p.name}<small>{p.product_code&&p.product_code+" · "}{status(p)} · {p.stock} in stock</small></span><ChevronRight/>
-    </button>)}
+    </button>
+      <button className="danger" aria-label={'Delete '+p.name} disabled={deleting} onClick={()=>remove(p)}>Delete</button>
+    </div>)}
   </>
 }
 
@@ -241,10 +281,11 @@ export default function ProductAdmin({route}){
       status==='checking'?<p>Checking access…</p>:
       status==='denied'?<p>Admin approval required. Check your account or database setup.</p>:
       status==='approved'?<>
-        {route==='admin/settings'?<BusinessSettings/>:orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+        {route==='admin/display'?<DisplayEditor/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders reference={reference} back={()=>{location.hash="admin"}}/>:gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
           <AdminWelcome key={user.id} user={user}/>
           {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
           <button className="galleryLink" onClick={()=>{location.hash='admin/settings'}}>Business settings <ChevronRight size={18}/></button>
+          <button className="galleryLink" onClick={()=>{location.hash='admin/display'}}>Featured products, new arrivals &amp; banners <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
           {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>
             {practising?'Exit practice catalogue':'Open practice catalogue'} <ChevronRight size={18}/>

@@ -33,6 +33,29 @@ assert.equal((await asUser(admin,editSettings,[settings.revision]))[0].threshold
 assert.deepEqual(await asUser(admin,editSettings,[settings.revision]),[])
 await assert.rejects(asUser(admin,"update business_settings set handle='../wrong'"),{code:'23514'})
 console.log('PASS: public settings read, admin-only saves, validation and stale edit protection')
+const {homeSections}=await import('../homeSections.js')
+const displaySql='select shop_display() as display'
+const getDisplay=async()=> (await asUser(null,displaySql))[0].display
+const [piece]=await asUser(admin,"insert into products(name,category,photo_path,stock) values ('Silver pendant','Pendants',$1,3) returning *",[file])
+assert.equal(piece.first_published_at,null)
+const [live]=await asUser(admin,'update products set published=true where id=$1 returning *',[piece.id])
+assert.ok(live.first_published_at)
+const promos=[{text:'Today',enabled:true},{text:'Off',enabled:false},{text:'Later',enabled:true,start:'2999-01-01T12:00'},{text:'Past',enabled:true,end:'2000-01-01T12:00'}]
+await asUser(admin,'update home_displays set featured=array[$1::uuid], banners=$2',[piece.id,JSON.stringify(promos)])
+assert.deepEqual((await getDisplay()).banners,[promos[0]])
+assert.deepEqual(await asUser(other,'select * from home_displays'),[])
+assert.deepEqual(await asUser(other,'update home_displays set arrivals=0 returning *'),[])
+const older={id:'old',created_at:'2000-01-01'},newer={id:'new',first_published_at:'2020-01-01'}
+assert.deepEqual(homeSections([older,live,newer],await getDisplay()),{featured:[live],latest:[newer,older]})
+assert.deepEqual(homeSections([older],{featured:[live.id],arrivals:0}),{featured:[],latest:[]})
+const erase='select remove_product($1,$2) as deleted'
+await assert.rejects(asUser(null,erase,[piece.id,live.revision]),{code:'42501'})
+await assert.rejects(asUser(other,erase,[piece.id,live.revision]),{code:'P0002'})
+await assert.rejects(asUser(admin,erase,[piece.id,piece.revision]),{code:'P0002'})
+assert.equal((await asUser(admin,erase,[piece.id,live.revision]))[0].deleted.photo_path,file)
+assert.deepEqual((await getDisplay()).featured,[])
+assert.deepEqual(await asUser(admin,'select * from products where id=$1',[piece.id]),[])
+console.log('PASS: homepage ordering, scheduled promotions, private edits, direct delete and stale revisions')
 const [draft]=await asUser(admin,"insert into public.products(name,category,photo_path,stock) values ('Test pendant','Necklaces',$1,2) returning *",[file])
 const {collections}=await import('../collections.js')
 for(const group of collections){

@@ -143,6 +143,20 @@ async function handle(req,res){
       }else throw Error()
       return send(null)
     }
+    if(path==='/rest/v1/rpc/shop_display')return send((await query('select shop_display() as result'))[0].result)
+    if(path==='/rest/v1/rpc/remove_product'&&method==='POST'){
+      const {piece,expected_revision}=JSON.parse(body)
+      return send((await query('select remove_product($1,$2) as result',[piece,expected_revision]))[0].result)
+    }
+    if(path==='/rest/v1/home_displays'){
+      if(method==='GET')return send((await query('select * from home_displays'))[0])
+      if(method!=='PATCH')throw Error()
+      const p=JSON.parse(body)
+      const [saved]=await query('update home_displays set featured=$1,arrivals=$2,banners=$3,revision=$4 where revision=$5 returning *',
+        [p.featured,p.arrivals,JSON.stringify(p.banners),p.revision,url.searchParams.get('revision').slice(3)])
+      if(!saved)throw Error()
+      return send(saved)
+    }
     if(path==='/rest/v1/business_settings'){
       if(method==='GET')return send((await query('select * from business_settings'))[0])
       if(method!=='PATCH')throw Error()
@@ -181,11 +195,11 @@ async function handle(req,res){
         return send(row)
       }
       if(method==='POST'&&Array.isArray(p))return send(await insertBatch(query,p))
-      const values=[p.name,p.category,p.description,p.price,p.stock,p.photo_path,p.published,p.collection??"",p.finder_tags??[],p.purity??"",p.weight_g??null,p.weight_basis??"",p.length_value??null,p.length_unit??""]
+      const values=[p.name,p.category,p.description,p.price,p.stock,p.photo_path,p.published,p.collection??"",p.finder_tags??[],p.purity??"",p.weight_g??null,p.weight_basis??"",p.length_value??null,p.length_unit??"",p.angle_paths??[]]
       const filter=key=>url.searchParams.get(key)?.replace(/^eq[.]/,'')
       const rows=method==='POST'?
-        await query('insert into products(name,category,description,price,stock,photo_path,published,collection,finder_tags,purity,weight_g,weight_basis,length_value,length_unit) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning id',values):
-        await query('update products set name=$1,category=$2,description=$3,price=$4,stock=$5,photo_path=$6,published=$7,collection=$8,finder_tags=$9,purity=$10,weight_g=$11,weight_basis=$12,length_value=$13,length_unit=$14,archived=$15 where id=$16 and not archived and stock=$17 and revision=$18 returning id',[...values,p.archived,id,filter('stock'),filter('revision')])
+        await query('insert into products(name,category,description,price,stock,photo_path,published,collection,finder_tags,purity,weight_g,weight_basis,length_value,length_unit,angle_paths) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) returning id',values):
+        await query('update products set name=$1,category=$2,description=$3,price=$4,stock=$5,photo_path=$6,published=$7,collection=$8,finder_tags=$9,purity=$10,weight_g=$11,weight_basis=$12,length_value=$13,length_unit=$14,angle_paths=$15,archived=$16 where id=$17 and not archived and stock=$18 and revision=$19 returning id',[...values,p.archived,id,filter('stock'),filter('revision')])
       if(!rows.length){res.statusCode=406;return send({code:'PGRST116',message:'Product changed'})}
       return send(rows[0])
     }
@@ -216,7 +230,7 @@ async function handle(req,res){
       }
     }
     throw Error()
-  }catch(e){console.log(method,path,e.code||'denied');res.statusCode=403;send({message:'denied'})}
+  }catch(e){console.log(method,path,e.code||'denied');res.statusCode=403;send({message:'denied',code:e.code})}
 }
 const app=await vite({envDir:false,define:{
   'import.meta.env.VITE_PRACTICE':JSON.stringify(sample&&!mail),

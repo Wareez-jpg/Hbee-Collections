@@ -1,3 +1,4 @@
+import {saveGallery} from './gallery'
 import {practising} from './practice'
 import {shopPieces} from './storefront'
 import {createClient} from '@supabase/supabase-js'
@@ -56,10 +57,9 @@ export function usePhoto(path,bucket=photos){
   return image?.path===path ? image : null
 }
 
-export async function deleteArchived(item){
-  const deleted=checked(await client.from('products').delete()
-    .eq('id',item.id).eq('archived',true).select('photo_path').single())
-  const paths=[deleted.photo_path,...(item.angle_paths||[])].filter(Boolean)
+export async function deleteProduct(item){
+  const deleted=checked(await client.rpc('remove_product',{piece:item.id,expected_revision:item.revision}))
+  const paths=[deleted.photo_path,...(deleted.angle_paths||[])].filter(Boolean)
   if(!paths.length)return true
   try{
     const removed=checked(await photos.remove(paths))
@@ -67,13 +67,11 @@ export async function deleteArchived(item){
   }catch{return false}
 }
 
-export async function saveProduct(original,fields,photo){
-  let path=original.photo_path
-  if(photo){
-    path=crypto.randomUUID()+'.jpg'
-    checked(await photos.upload(path,photo,{contentType:'image/jpeg',upsert:false}))
-  }
-  const values={...fields,photo_path:path}
+export function saveProduct(original,fields,gallery){
+  return saveGallery(original,gallery,photos,paths=>writeProduct(original,{...fields,...paths}))
+}
+
+async function writeProduct(original,values){
   // Existing installations can keep saving drafts until the inventory migration runs.
   if(!values.collection && original.collection===undefined)delete values.collection
   if(original.archived===undefined)delete values.archived
@@ -84,10 +82,7 @@ export async function saveProduct(original,fields,photo){
     request=request.eq('stock',original.stock)
     if(original.revision!=null)request=request.eq('revision',original.revision)
   }
-  const result=await request.select("id").single()
-  if(result.error && photo) await photos.remove([path])
-  checked(result)
-  if(photo && original.photo_path) await photos.remove([original.photo_path])
+  checked(await request.select('id').single())
 }
 
 // Resize and re-encode to remove phone location metadata.

@@ -54,3 +54,33 @@ await asUser(admin,'update products set published=false where product_code=$1',[
 assert.equal((await asUser(null,read,[c.photos[0].path])).length,0)
 await db.close()
 console.log('Atomic batch, admin-only writes and grouped photo visibility passed')
+
+{
+  const {saveGallery,productPaths}=await import('../gallery.js')
+  const original={photo_path:'cover.jpg',angle_paths:['side.jpg','back.jpg']}
+  const stored=new Set(productPaths(original))
+  const bucket={
+    async upload(path,blob){
+      if(!blob)return {error:new Error('unreadable')}
+      stored.add(path)
+      return {}
+    },
+    async remove(paths){paths.forEach(path=>stored.delete(path));return {data:paths}}
+  }
+  const photo={blob:new Blob(['image'])}
+  await assert.rejects(saveGallery(original,[photo,{}],bucket,()=>assert.fail()),/unreadable/)
+  await assert.rejects(saveGallery(original,[photo,photo],bucket,()=>{throw Error('stale')}),/stale/)
+  assert.deepEqual([...stored],productPaths(original))
+  await assert.rejects(saveGallery(original,Array(21).fill(photo),bucket,()=>assert.fail()),/Too many/)
+  const gallery=[{path:'side.jpg'},photo,{path:'cover.jpg'},photo]
+  let updated
+  assert.ok(await saveGallery(original,gallery,bucket,row=>{
+    assert.ok(stored.has('back.jpg'))
+    updated=row
+  }))
+  assert.equal(updated.photo_path,'side.jpg')
+  assert.equal(updated.angle_paths[1],'cover.jpg')
+  assert.equal(stored.size,4)
+  assert.deepEqual(stored,new Set(productPaths(updated)))
+  console.log('PASS: gallery cover changes, multiple additions, limit, failed upload and stale save cleanup')
+}

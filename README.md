@@ -75,3 +75,24 @@ product category constraint without reassigning any products. Until then the
 storefront uses defaults and the settings editor cannot save. Verify the admin
 save and signed-out contact links on a preview. Check #shop/silver and the
 product and bulk editors. Silver has no gold karat field or assumed fineness.
+
+## Homepage merchandising and product removal
+
+Apply supabase/migrations/20261220000200_home_displays.sql after Stage 6A before deploying.
+In Admin → Featured products, new arrivals & banners, choose and reorder up to
+12 available pieces. New arrivals defaults to four pieces and skips duplicates.
+Existing published items use their creation date when publication dates are unavailable.
+New publications use the first publication time. Restocking does not reset it.
+
+Add up to six banners, choose Shop all or a collection, enable each one and
+save the homepage. Optional times use Africa/Lagos. The shop refreshes promotions
+on focus and once a minute. Banners advertise offers without changing prices.
+
+Delete in the admin product list permanently removes an eligible piece after
+confirmation. Orders prevent deletion. Use Save and archive for those pieces.
+The database removes featured references in the same transaction. Photo cleanup
+happens afterwards and the dashboard reports incomplete cleanup.
+
+The regular Add product and Edit product forms accept multiple photos at once,
+up to 20 total per piece. Make cover selects the storefront image. Remove stages
+a photo for removal. Save or publish to apply the gallery changes.

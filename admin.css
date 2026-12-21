@@ -55,3 +55,20 @@
 .admin .pieceTags div label{display:inline-flex;align-items:center;text-transform:capitalize;margin:0 14px 0 0;min-height:44px;font-weight:400}
 
 .slideActions{flex-wrap:wrap}.slideActions .filePick{min-height:44px;display:inline-flex;align-items:center}.slideThumb{flex-shrink:0}.slideRow>div:last-child{min-width:0}
+.admin .inventoryItem,.displayEditor .pick{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.admin .inventoryItem .productRow{flex:1;min-width:0;border:0}
+.admin .inventoryItem .danger{margin:0;padding:0 6px;font-size:14px}
+.displayEditor h3{margin:28px 0 8px;font:26px var(--display)}
+.displayEditor p{line-height:1.5}
+.displayEditor .pick span{flex:1;min-width:0;overflow-wrap:anywhere}
+.displayEditor .pick button,.bannerEdit button{min-width:40px;min-height:46px;text-align:center}
+.displayEditor .bannerEdit{padding:14px;margin:16px 0;border:1px solid var(--line);border-radius:10px}
+.displayEditor .bannerEdit .toggle{display:flex;align-items:center}
+.displayEditor .toggle input{width:20px;min-height:20px;accent-color:#99691c}
+.admin .productGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:12px}
+.admin .productGallery>div{display:grid;text-align:center;border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.admin .productGallery :is(img,.placeholder){width:100%;border-radius:0}
+.admin .productGallery :is(button,strong){display:grid;place-items:center;min-height:44px;margin:0;font-size:14px}
+.admin .productGallery strong{background:var(--champagne)}
+.admin .productGallery button:disabled{opacity:.45}
+.admin .upload+p,.admin .upload~p{overflow-wrap:anywhere}

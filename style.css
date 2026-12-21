@@ -231,3 +231,6 @@ header .tools .themeSwitch{position:static;width:clamp(36px,11vw,44px)}
 }
 
 .practiceSwitch{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;background:var(--champagne);font-size:13px}.practiceSwitch button{min-height:44px;text-decoration:underline}
+.promotion{display:flex;align-items:center;justify-content:center;gap:12px;padding:11px 5%;min-height:44px;background:var(--gold);color:#201b12;font-size:14px;text-align:center;font-weight:600;overflow-wrap:anywhere}
+.promotion svg{flex-shrink:0}
+.promotion+.promotion{border-top:1px solid #201b1233}

@@ -2,6 +2,7 @@ import {canAddToBag as eligible} from './storefront'
 import {practising,switchPractice} from './practice'
 import Tracking from './Tracking'
 import ShopMenu from './ShopMenu'
+import {HomeDisplay} from './HomeDisplay'
 import Hero from './Hero'
 import {collections,section,shopLink,groupFor} from './collections'
 import React, {useState, useEffect} from 'react'
@@ -241,7 +242,7 @@ function App(){
       </div>
     </header>
     {page!=='checkout'&&<Finder products={products} route={route} product={page==='product'?findProduct(id):null} cards={cards}/>}
-    <main className={!page?"home":undefined}>{!page&&<Hero hasProducts={products.length>0}/> }{content()}</main>
+    <main className={!page?"home":undefined}>{!page&&<HomeDisplay cards={cards} products={products}><Hero hasProducts={products.length>0}/></HomeDisplay>}{content()}</main>
     <footer>
       <Brand/>
       <div className="businessInfo">
