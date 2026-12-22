@@ -260,9 +260,11 @@ function Inventory(){
 export default function ProductAdmin({route}){
   const orders=orderAdmin && (route==='admin/orders' || route.startsWith('admin/orders/'))
   const reference=route==='admin/orders'?'':route.slice('admin/orders/'.length)
-  const [role,setRole]=useState(null)
+  const [profile,setProfile]=useState(null)
+  const role=profile?.role
+  const permissions=profile?.permissions||[]
   const owner=role==='owner'
-  const permitted=adminAccess(role,route,orderAdmin)
+  const permitted=adminAccess(role,route,orderAdmin,permissions)
   const [gallery,setGallery]=useState(false)
   const [user,setUser]=useState(null)
   const [status,setStatus]=useState('checking')
@@ -276,11 +278,12 @@ export default function ProductAdmin({route}){
       // Query after the auth callback releases its session lock.
       setTimeout(async()=>{
         try{
-          const {data:allowed,error}=await client.rpc('my_staff_role')
+          const {data:account,error}=await client.rpc('my_staff_access')
+          const allowed=account?.role
           if(current===version){
             const result=accessStatus(allowed,error)
             const approved=result==='approved'
-            setRole(allowed)
+            setProfile(account)
             if(allowed!=='owner')setGallery(false)
             setUser(approved?session.user:null)
             setStatus(result)
@@ -292,11 +295,12 @@ export default function ProductAdmin({route}){
       const current=version
       const {data:session}=await client.auth.getSession()
       if(!session.session||current!==version)return
-      const {data:next,error}=await client.rpc('my_staff_role')
+      const {data:account,error}=await client.rpc('my_staff_access')
+      const next=account?.role
       if(current!==version)return
       const result=accessStatus(next,error)
       if(result!=='approved')setStatus(result)
-      else {setUser(session.session.user);setStatus('approved');setRole(next);if(next!=='owner')setGallery(false)}
+      else {setUser(session.session.user);setStatus('approved');setProfile(account);if(next!=='owner')setGallery(false)}
     }
     window.addEventListener('focus',check)
     const timer=setInterval(check,60000)
@@ -325,20 +329,21 @@ export default function ProductAdmin({route}){
       status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
       status==='approved'?<>
         {!permitted?<section><h2>Access denied</h2><p>Your role cannot open this section.</p><a href="#admin">Back to dashboard</a></section>:
-        role==='developer'?<Maintenance/>:route==='admin/staff'?<Staff/>:route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders key={role} owner={owner} reference={reference} back={()=>{location.hash="admin"}}/>:owner&&gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
-          <AdminWelcome key={user.id} user={user}/>
-          {orderAdmin&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
+        route==='admin/staff'?<Staff/>:route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders key={role} owner={owner} reference={reference} back={()=>{location.hash="admin"}}/>:owner&&gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
+          <AdminWelcome key={user.id} user={user} profile={profile} onSave={setProfile}/>
+          {permissions.includes('diagnostics')&&<Maintenance/>}
+          {orderAdmin&&permissions.includes('orders')&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
           {owner&&<>
           <button className="galleryLink" onClick={()=>{location.hash='admin/staff'}}>Staff &amp; Permissions <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/settings'}}>Business settings <ChevronRight size={18}/></button>
-          <button className="galleryLink" onClick={()=>{location.hash='admin/discounts'}}>Discount codes <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/display'}}>Featured products, new arrivals &amp; banners <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
           {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>
             {practising?'Exit practice catalogue':'Open practice catalogue'} <ChevronRight size={18}/>
           </button>}
           </>}
-          <Inventory/>
+          {permissions.includes('discounts')&&<button className="galleryLink" onClick={()=>{location.hash='admin/discounts'}}>Discount codes <ChevronRight size={18}/></button>}
+          {permissions.includes('products')&&<Inventory/>}
         </>}
       </>:
       <form onSubmit={login}>

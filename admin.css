@@ -81,3 +81,8 @@
 .healthItem span{font-size:14px}
 .healthItem [data-state="Passed"]::before{content:"✓ "}
 .healthItem [data-state="Review"]{font-weight:bold;text-decoration:underline}
+
+.staffPanel .staffChoice{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:400}
+.staffPanel .staffChoice input{width:20px;height:20px;min-height:0;flex:none;accent-color:#99691c}
+.staffPanel summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--line)}
+.staffPanel h3{margin-top:20px}

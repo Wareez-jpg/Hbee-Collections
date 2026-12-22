@@ -113,6 +113,12 @@ async function handle(req,res){
       res.statusCode=result.status
       return send(result.body)
     }
+    if(path==='/rest/v1/rpc/my_staff_access')return send((await query('select my_staff_access() as profile'))[0].profile)
+    if(path==='/rest/v1/rpc/staff_can')return send((await query("select staff_can('diagnostics') as ok"))[0].ok)
+    if(path==='/rest/v1/rpc/set_staff_name'){
+      const {given_name,family_name}=JSON.parse(body)
+      return send((await query('select set_staff_name($1,$2) as profile',[given_name,family_name]))[0].profile)
+    }
     if(path==='/rest/v1/rpc/my_staff_role')return send((await query('select my_staff_role() as role'))[0].role)
     if(path==='/auth/v1/verify'&&method==='POST'){
       const {token_hash,type}=JSON.parse(body)

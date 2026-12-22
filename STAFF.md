@@ -12,6 +12,16 @@ The staff migration is separate from Stage 6C and branding.
 
 The public catalogue, branding and normal customer features remain public. Managers see individual order amounts and customer details for fulfilment. They have no report dashboard, discount administration, business identity controls, staff controls or direct payment writes. No role can manufacture a successful payment. Revocation blocks new privileged requests, including those with an existing session. Previously downloaded content cannot be recalled. The dashboard rechecks access on navigation, focus and every minute.
 
+## Custom roles and restored accounts
+
+Apply the full 20261223000100_staff_roles.sql migration once after the existing staff migration, before releasing this dashboard. The migration preserves the existing Owner, roles, passwords and audit history. Do not rerun the original staff migration. The new dashboard relies on my_staff_access.
+
+In Staff & Permissions, create a named role and select the required access groups. Editing a custom role affects every member assigned to it. The built-in roles stay fixed. Products includes photos, stock and Trash. Orders includes customer details, order amounts, printing, follow-ups and fulfilment. Discounts and diagnostics are separate. Staff administration, business identity, homepage editing and the financial reporting dashboard remain with the Owner.
+
+Under Team, select a role for a revoked account and choose Restore access. Entering the same address under Add staff also offers restoration. This keeps the saved name and existing login. Confirmed accounts with a password regain access immediately, including existing sessions. For unfinished accounts, select Send new setup link after restoration. No new invitation is created by restoring.
+
+Each active staff member can edit their own first and last name from the dashboard. The change also appears in the team list. Email, permissions and login credentials are unchanged. Use production for staff and profile changes. The connected preview is read-only.
+
 ## Developer diagnostics and account cutover
 
 The local diagnostics mode and the staff branch preview use the actual Supabase project. Each active role can open its own dashboard. Business changes and staff administration are disabled here. Auth requests and business reads use the public client key and the signed-in session. Database policies still determine access outside the app. Never use a real login on an untrusted branch or an old preview.

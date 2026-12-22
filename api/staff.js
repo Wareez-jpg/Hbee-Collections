@@ -1,6 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
 
-const roles=['sales','developer']
+const validRole=role=>typeof role==='string'&&(['sales','developer'].includes(role)||/^custom:[0-9a-f-]{36}$/.test(role))
 const idPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const fail=(status,message)=>({status,body:{error:message}})
 const denied=()=>fail(403,'Access denied. Check your account or sign in again.')
@@ -17,32 +17,53 @@ export async function staffRequest(req,origin,backend){
     const command=(op,data={})=>backend.command(actor,op,data)
     if(action==='activate')return {status:200,body:await command('activate')}
     const roleName=await backend.role(actor)
-    if(action==='health'&&roleName==='developer')return {status:200,body:{emailConfigured:backend.emailConfigured===true}}
+    if(action==='health'){
+      if(roleName!=='developer'&&(!roleName?.startsWith('custom:')||!(await command('health')).ok))return denied()
+      return {status:200,body:{emailConfigured:backend.emailConfigured===true}}
+    }
     if(roleName!=='owner')return denied()
     if(action==='list')return {status:200,body:await command('list')}
+    if(action==='saveRole'){
+      const {permissions}=req.body
+      if(typeof name!=='string'||!name.trim()||name.length>48||(role!=null&&(!validRole(role)||!role.startsWith('custom:')))||
+        !Array.isArray(permissions)||!permissions.length||permissions.some(p=>!['products','orders','diagnostics','discounts'].includes(p)))
+        return fail(400,'Choose a role name and at least one permission.')
+      return {status:200,body:await command('saveRole',{name:name.trim(),role,permissions})}
+    }
+    if(action==='restore'){
+      if(!idPattern.test(id)||id===actor||!validRole(role)||typeof email!=='string')return denied()
+      return {status:200,body:await command('restore',{id,email,role})}
+    }
     if(action==='resend'){
       if(!idPattern.test(id)||id===actor)return denied()
       const {people}=await command('list')
-      const pending=people.find(p=>p.id===id&&p.status==='invited'&&roles.includes(p.role))
+      const pending=people.find(p=>p.id===id&&p.status==='invited'&&validRole(p.role))
       if(!pending?.email)return denied()
       if(!await backend.setupLink(pending.email,origin+'/?staff=invite'))
         return fail(409,'Unable to send setup link. Check email limits and try again later.')
       return {status:200,body:{ok:true}}
     }
     if(action==='invite'){
-      if(!roles.includes(role)||typeof name!=='string'||!name.trim()||name.length>80||
+      if(!validRole(role)||typeof name!=='string'||!name.trim()||name.length>80||
         typeof email!=='string'||email.length>254||!/^\S+@[^@\s]+\.[^@\s]+$/.test(email))return fail(400,'Check the name, email and role.')
       const address=email.toLowerCase()
+      const team=await command('list')
+      if(!team.roles.some(r=>r.code===role))return denied()
+      const existing=team.people.find(p=>p.email?.toLowerCase()===address)
+      if(existing)return fail(409,existing.status==='revoked'?'Use Restore access on the existing account.':'This person is already listed. Check their status under Team.')
       const invited=await backend.invite(address,origin+'/?staff=invite')
       if(!invited)return fail(409,'Invitation unavailable. Check for an existing account or sender restrictions. External recipients require custom SMTP.')
       await command('invite',{id:invited,role,name:name.trim(),email:address})
     }else{
       if(!idPattern.test(id)||id===actor||!['change','revoke'].includes(action)||
-         (action==='change'&&!roles.includes(role)))return denied()
+         (action==='change'&&!validRole(role)))return denied()
       await command(action,{id,role:action==='change'?role:undefined})
     }
     return {status:200,body:{ok:true}}
-  }catch{return fail(403,'Request rejected. Refresh and check the account status.')}
+  }catch(error){
+    if(req.body?.action==='saveRole'&&error?.code==='23505')return fail(409,'That role name is already in use.')
+    return fail(403,'Request rejected. Refresh and check the account status.')
+  }
 }
 
 export default async function handler(req,res){
@@ -74,7 +95,7 @@ export default async function handler(req,res){
     },
     async command(actor_id,command,payload){
       const {data,error}=await service.rpc('staff_command',{actor_id,command,payload})
-      if(error)throw error
+      if(error)throw error // Only sanitized errors reach the browser.
       return data
     }
   })

@@ -15,10 +15,39 @@ async function request(action,values={}){
   return result
 }
 
-function Role({value,onChange}){
-  return <label>Role<select name="role" value={value} onChange={onChange}>
-    <option value="sales">Sales Manager</option><option value="developer">Developer</option>
+const capabilities={
+  products:'Products, photos, inventory and Trash',
+  orders:'Orders, customer details, fulfilment and tracking',
+  discounts:'Discount codes',
+  diagnostics:'System health and diagnostics'
+}
+
+function Role({roles,value,onChange,initial='sales'}){
+  return <label>Role<select name="role" value={value} defaultValue={value===undefined?initial:undefined} onChange={onChange}>
+    {roles.filter(r=>r.code!=='owner').map(r=><option key={r.code} value={r.code}>{r.title}</option>)}
   </select></label>
+}
+
+function RoleEditor({role,run,busy}){
+  return <details>
+    <summary>{role?'Edit '+role.title:'Create a role'}</summary>
+    <form onSubmit={e=>{
+      e.preventDefault()
+      const form=e.currentTarget,fields=new FormData(form)
+      const permissions=fields.getAll('permission')
+      if(!permissions.length)return window.alert('Select at least one permission.')
+      if(role&&!window.confirm('Apply these changes to everyone assigned to '+role.title+'?'))return
+      run('saveRole',{role:role?.code,name:fields.get('name').trim(),permissions},role?null:form)
+    }}>
+      <fieldset disabled={busy}>
+        <label>Role name<input name="name" placeholder="Inventory assistant" defaultValue={role?.title} required maxLength={48}/></label>
+        {Object.entries(capabilities).map(([key,title])=><label className="staffChoice" key={key}>
+          <input type="checkbox" name="permission" value={key} defaultChecked={role?.permissions.includes(key)}/>{title}
+        </label>)}
+        <button className="button">Save role</button>
+      </fieldset>
+    </form>
+  </details>
 }
 
 export default function Staff(){
@@ -29,54 +58,76 @@ export default function Staff(){
     setBusy(true)
     show('')
     try{
+      let result
       if(action!=='list'){
-        await request(action,values)
+        result=await request(action,values)
         form?.reset()
       }
       setData(await request('list'))
-      show(({invite:'Invitation sent. Access starts after password setup.',resend:'Setup link requested. Open the newest password reset email.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
-    }catch(error){setData(null);show(error.message)}
+      show(({saveRole:'Role saved.',restore:result?.status==='invited'?'Restored. Use Send new setup link to finish setup.':'Access restored. They can sign in with their existing password.',invite:'Invitation sent. Access starts after password setup.',resend:'Setup link requested. Open the newest password reset email.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
+    }catch(error){if(action==='list')setData(null);show(error.message)}
     finally{setBusy(false)}
   }
   useEffect(()=>{if(!staffSandbox)run('list')},[])
+  const summary=code=>data.roles.find(r=>r.code===code)?.permissions.map(p=>capabilities[p]).join(' · ')
+  const title=code=>data.roles.find(r=>r.code===code)?.title||labels[code]||code
+  function restore(person,role,form){
+    if(window.confirm('Restore '+person.email+' as '+title(role)+' ('+summary(role)+')? Anyone still signed in to a completed account regains access immediately.'))
+      run('restore',{id:person.id,email:person.email,role},form)
+  }
   const identify=id=>data.people.find(p=>p.id===id)?.email||id
   return <section className="staffPanel">
     <a className="inline" href="#admin">← Dashboard</a>
     <h2>Staff &amp; Permissions</h2>
-    <p>Sales Managers handle products and orders. Developers can check technical status only.</p>
+    <p>Create a role or choose Sales Manager or Developer. Only the Owner can manage staff and business identity.</p>
     <p role="status">{busy?'Working…':message}</p>
     {staffSandbox?<p>Staff management requires the live dashboard.</p>:!data?<button disabled={busy} onClick={()=>run('list')}>Refresh</button>:<>
+      <h3>Roles</h3>
+      <RoleEditor run={run} busy={busy}/>
+      {data.roles.filter(r=>r.code.startsWith('custom:')).map(r=><RoleEditor key={r.code+r.title+r.permissions.join()} role={r} run={run} busy={busy}/>)}
+      <h3>Add staff</h3>
       <form onSubmit={e=>{
         e.preventDefault()
         const form=e.currentTarget
         const values=Object.fromEntries(new FormData(form))
-        if(window.confirm('Send a '+labels[values.role]+' invitation to '+values.email+'?'))run('invite',values,form)
+        const existing=data.people.find(p=>p.email?.toLowerCase()===values.email.trim().toLowerCase())
+        if(existing?.status==='revoked')return restore(existing,values.role,form)
+        if(window.confirm('Send a '+title(values.role)+' invitation to '+values.email+'? '+summary(values.role)))run('invite',values,form)
       }}>
         <fieldset disabled={busy}>
           <label>Full name<input name="name" required maxLength={80}/></label>
           <label>Email address<input name="email" type="email" required maxLength={254}/></label>
-          <Role/>
+          <Role roles={data.roles}/>
           <button className="button">Send invitation</button>
         </fieldset>
       </form>
       <div className="row"><h3>Team</h3><button className="inline" disabled={busy} onClick={()=>run('list')}>Refresh</button></div>
       {data.people.map(p=><fieldset key={p.id} disabled={busy}>
         <strong>{p.name}</strong><div>{p.email}</div>
-        <p>{labels[p.role]} · {p.status}</p>
+        <p>{title(p.role)} · {p.status}</p>
+        {p.role!=='owner'&&p.status!=='revoked'&&<small>{summary(p.role)}</small>}
+        {p.status==='revoked'&&<form onSubmit={e=>{
+          e.preventDefault()
+          restore(p,new FormData(e.currentTarget).get('role'))
+        }}>
+          <Role roles={data.roles} initial={p.role}/>
+          <button className="button">Restore access</button>
+        </form>}
         {p.status==='invited'&&p.role!=='owner'&&<button className="button secondary" onClick={()=>{
           if(window.confirm('Send a new password setup link to '+p.email+'?'))run('resend',{id:p.id})
         }}>Send new setup link</button>}
         {p.role!=='owner'&&p.status!=='revoked'&&<>
-          <Role value={p.role} onChange={e=>{
+          <Role roles={data.roles} value={p.role} onChange={e=>{
             const role=e.target.value
-            if(window.confirm('Change '+p.name+' to '+labels[role]+'?'))run('change',{role,id:p.id})
+            if(window.confirm('Change '+p.name+' to '+title(role)+'? '+summary(role)))run('change',{role,id:p.id})
           }}/>
           <button className="danger" onClick={()=>window.confirm('Revoke access for '+p.email+'?')&&run('revoke',{id:p.id})}>Revoke access</button>
         </>}
       </fieldset>)}
       <details><summary>Recent activity</summary>
         {data.events.map(e=><p key={e.id}>{new Date(e.happened_at).toLocaleString()} · {e.action} · {identify(e.target)}
-          {e.before_role&&' · '+labels[e.before_role]}{e.after_role&&' → '+labels[e.after_role]}<br/>
+          {e.before_role&&' · '+title(e.before_role)}{e.after_role&&' → '+title(e.after_role)}<br/>
+          {e.details?.after&&<div>{e.details.after.map(p=>capabilities[p]).join(' · ')}</div>}
           <small>{e.action==='migration'?'Initial setup':'By '+identify(e.actor)}</small></p>)}
       </details>
     </>}

@@ -11,6 +11,13 @@ for(const role of ['owner','sales','developer',null,'revoked']){
   assert.equal(adminAccess(role,'admin/staff',true),role==='owner')
   assert.equal(adminAccess(role,'admin/unknown',true),false)
 }
+const customRole='custom:00000000-0000-4000-8000-000000000004'
+assert.equal(adminAccess(customRole,'admin',true,[]),true)
+assert.equal(adminAccess(customRole,'admin/staff',true,['discounts','orders','products','diagnostics']),false)
+assert.equal(adminAccess(customRole,'admin/orders',true,['products']),false)
+assert.equal(adminAccess(customRole,'admin/orders',true,['orders']),true)
+assert.equal(adminAccess(customRole,'admin/discounts',true,['discounts']),true)
+assert.equal(adminAccess(customRole,'admin/settings',true,['discounts']),false)
 for(const path of ['/rest/v1/products','/rest/v1/rpc/checkout','/auth/v1/user','/storage/v1/object/product-photos/x']){
   for(const method of ['POST','DELETE','PUT','PATCH'])assert.equal(diagnosticRequest(method,path),false)
 }

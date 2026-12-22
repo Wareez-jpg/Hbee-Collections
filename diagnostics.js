@@ -17,10 +17,10 @@ export async function diagnostics(client,secure,serverConfig){
       return Boolean(result)
     }catch{add(name,'Review',help);return false}
   }
-  if(!await test('Developer access',async()=>{
+  if(!await test('Diagnostics access',async()=>{
     const {data,error}=await client.rpc('my_staff_role')
-    return !error&&data==='developer'
-  },'Active Developer role confirmed.','Sign in again or ask the Owner to confirm access.'))return rows
+    return !error&&(data==='developer'||(data?.startsWith('custom:')&&(await client.rpc('staff_can',{capability:'diagnostics'})).data===true))
+  },'Access to diagnostics confirmed.','Sign in again or ask the Owner to confirm access.'))return rows
   add('Browser security',secure?'Passed':'Review',secure?'Secure browser context.':'Open the HTTPS site.')
   await test('Authentication',async()=>{
     const {data,error}=await client.auth.getUser()
