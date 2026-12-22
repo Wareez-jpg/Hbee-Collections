@@ -1,5 +1,5 @@
 export const staffProject='https://lsenghkpzjboaxjemflu.supabase.co'
-export const staffBranch='codex/staff-permissions'
+export const staffBranch='staff-permissions'
 
 export function previewAllowed(environment,branch,url){
   return environment!=='preview'||(branch===staffBranch&&url===staffProject)

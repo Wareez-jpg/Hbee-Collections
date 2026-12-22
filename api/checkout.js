@@ -25,7 +25,7 @@ export function validateInput(input){
 
 export default async function checkout(req,res){
   res.setHeader('Cache-Control','no-store')
-  if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='codex/staff-permissions')return res.status(403).end()
+  if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='staff-permissions')return res.status(403).end()
   const reject=(status,error)=>res.status(status).json({error})
   if(!['GET','POST'].includes(req.method))return reject(405,'method')
   if(req.method==='POST'&&(req.headers.origin!=='https://'+req.headers.host||!req.headers['content-type']?.startsWith('application/json')))
