@@ -22,6 +22,14 @@ Under Team, select a role for a revoked account and choose Restore access. Enter
 
 Each active staff member can edit their own first and last name from the dashboard. The change also appears in the team list. Email, permissions and login credentials are unchanged. Use production for staff and profile changes. The connected preview is read-only.
 
+## Revoked accounts and email setup
+
+Apply supabase/migrations/20261224000100_revoked_staff.sql once after the custom roles migration and before deploying this release. In Staff & Permissions, Team lists active and invited users. Expand Revoked access to restore a login or permanently delete it. Deletion requires the Owner to enter the listed email. The database rechecks the actor, status, target ID and email together and blocks deletion if the account owns storage objects. Transfer file ownership separately, never delete shop photos to remove a login. The audit history retains user IDs.
+
+In Supabase Authentication, open Emails and edit the Invite user template. Use the subject “Your invitation to join the team” and paste the HTML from supabase/templates/invite.html. The server supplies the name from Business Settings for new invitations. Keep the confirmation URL placeholder. Supabase handles invitation delivery and its sender settings separately. Replacement setup links use the password reset template.
+
+For access notices, set RESEND_API_KEY and HBEE_STAFF_FROM in Vercel Production. Use a plain address on a verified Resend domain. HBEE_RECEIPT_FROM is the fallback. Keep these values server-only. Each revocation and each active staff member losing permissions generates a private queued notice, including shared role edits. The server attempts delivery after the change commits. Resend acceptance clears the queued address. The Owner can retry after two minutes and the existing daily low-stock cron also retries. Each run processes up to 20 notices. The worker discards notices older than seven days on its next configured run. Restoring an account clears its pending notices. Provider acceptance does not establish inbox delivery.
+
 ## Developer diagnostics and account cutover
 
 The local diagnostics mode and the staff branch preview use the actual Supabase project. Each active role can open its own dashboard. Business changes and staff administration are disabled here. Auth requests and business reads use the public client key and the signed-in session. Database policies still determine access outside the app. Never use a real login on an untrusted branch or an old preview.

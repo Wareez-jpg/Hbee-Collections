@@ -1,3 +1,4 @@
+import {sendStaffNotices} from '../server/staffNotices.mjs'
 import {readBrand} from '../server/branding.mjs'
 import {createClient} from '@supabase/supabase-js'
 import {createHash} from 'node:crypto'
@@ -31,9 +32,11 @@ export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store')
   const {CRON_SECRET,SUPABASE_SERVICE_ROLE_KEY,VITE_SUPABASE_URL,VERCEL_ENV,RESEND_API_KEY,HBEE_ORDER_EMAIL}=process.env
   if(req.method!=='GET'||!CRON_SECRET||req.headers.authorization!=='Bearer '+CRON_SECRET)return res.status(401).end()
-  if(VERCEL_ENV!=='production'||!SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL||!RESEND_API_KEY||!HBEE_ORDER_EMAIL)return res.status(503).end()
+  if(VERCEL_ENV!=='production'||!SUPABASE_SERVICE_ROLE_KEY||!VITE_SUPABASE_URL||!RESEND_API_KEY)return res.status(503).end()
   try{
     const client=createClient(VITE_SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+    await sendStaffNotices(client).catch(()=>false)
+    if(!HBEE_ORDER_EMAIL)return res.status(503).end()
     return res.status(200).json({alerts:await stockDigest(client,{brand:await readBrand(VITE_SUPABASE_URL,SUPABASE_SERVICE_ROLE_KEY),key:RESEND_API_KEY,to:HBEE_ORDER_EMAIL.trim()})})
   }catch{return res.status(500).json({error:'Stock digest unavailable'})}
 }

@@ -36,7 +36,7 @@ function RoleEditor({role,run,busy}){
       const form=e.currentTarget,fields=new FormData(form)
       const permissions=fields.getAll('permission')
       if(!permissions.length)return window.alert('Select at least one permission.')
-      if(role&&!window.confirm('Apply these changes to everyone assigned to '+role.title+'?'))return
+      if(role&&!window.confirm('Apply these changes to everyone assigned to '+role.title+'? Anyone losing permissions will be notified by email.'))return
       run('saveRole',{role:role?.code,name:fields.get('name').trim(),permissions},role?null:form)
     }}>
       <fieldset disabled={busy}>
@@ -64,7 +64,7 @@ export default function Staff(){
         form?.reset()
       }
       setData(await request('list'))
-      show(({saveRole:'Role saved.',restore:result?.status==='invited'?'Restored. Use Send new setup link to finish setup.':'Access restored. They can sign in with their existing password.',invite:'Invitation sent. Access starts after password setup.',resend:'Setup link requested. Open the newest password reset email.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
+      show(({retryNotices:'Email queue checked.',delete:'Staff login deleted. The activity history is retained.',saveRole:'Role saved.',restore:result?.status==='invited'?'Restored. Use Send new setup link to finish setup.':'Access restored. They can sign in with their existing password.',invite:'Invitation sent. Access starts after password setup.',resend:'Setup link requested. Open the newest password reset email.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
     }catch(error){if(action==='list')setData(null);show(error.message)}
     finally{setBusy(false)}
   }
@@ -75,12 +75,24 @@ export default function Staff(){
     if(window.confirm('Restore '+person.email+' as '+title(role)+' ('+summary(role)+')? Anyone still signed in to a completed account regains access immediately.'))
       run('restore',{id:person.id,email:person.email,role},form)
   }
-  const identify=id=>data.people.find(p=>p.id===id)?.email||id
+  const identify=id=>data.people.find(p=>p.id===id)?.email||'Former staff member'
+  const team=data?.people.filter(p=>p.status!=='revoked')
+  const revoked=data?.people.filter(p=>p.status==='revoked'&&p.role!=='owner')
+  function remove(person){
+    const email=window.prompt('Permanently delete the login for '+person.name+'? This cannot be restored. A new invitation will be needed to return. Type '+person.email+' to confirm.')
+    if(email===null)return
+    if(email.trim().toLowerCase()!==person.email.toLowerCase())return show('Email did not match. No account was deleted.')
+    run('delete',{id:person.id,email:email.trim()})
+  }
   return <section className="staffPanel">
     <a className="inline" href="#admin">← Dashboard</a>
     <h2>Staff &amp; Permissions</h2>
     <p>Create a role or choose Sales Manager or Developer. Only the Owner can manage staff and business identity.</p>
     <p role="status">{busy?'Working…':message}</p>
+    {data?.unsent>0&&<div role="status">
+      <p>{data.unsent} access notification(s) awaiting email confirmation. Changes are already in effect. Check the verified Resend sender and retry after two minutes.</p>
+      <button className="button secondary" disabled={busy} onClick={()=>run('retryNotices')}>Retry emails</button>
+    </div>}
     {staffSandbox?<p>Staff management requires the live dashboard.</p>:!data?<button disabled={busy} onClick={()=>run('list')}>Refresh</button>:<>
       <h3>Roles</h3>
       <RoleEditor run={run} busy={busy}/>
@@ -102,28 +114,38 @@ export default function Staff(){
         </fieldset>
       </form>
       <div className="row"><h3>Team</h3><button className="inline" disabled={busy} onClick={()=>run('list')}>Refresh</button></div>
-      {data.people.map(p=><fieldset key={p.id} disabled={busy}>
+      {team.map(p=><fieldset key={p.id} disabled={busy}>
         <strong>{p.name}</strong><div>{p.email}</div>
         <p>{title(p.role)} · {p.status}</p>
-        {p.role!=='owner'&&p.status!=='revoked'&&<small>{summary(p.role)}</small>}
-        {p.status==='revoked'&&<form onSubmit={e=>{
-          e.preventDefault()
-          restore(p,new FormData(e.currentTarget).get('role'))
-        }}>
-          <Role roles={data.roles} initial={p.role}/>
-          <button className="button">Restore access</button>
-        </form>}
+        {p.role!=='owner'&&<small>{summary(p.role)}</small>}
+
         {p.status==='invited'&&p.role!=='owner'&&<button className="button secondary" onClick={()=>{
           if(window.confirm('Send a new password setup link to '+p.email+'?'))run('resend',{id:p.id})
         }}>Send new setup link</button>}
-        {p.role!=='owner'&&p.status!=='revoked'&&<>
+        {p.role!=='owner'&&<>
           <Role roles={data.roles} value={p.role} onChange={e=>{
             const role=e.target.value
-            if(window.confirm('Change '+p.name+' to '+title(role)+'? '+summary(role)))run('change',{role,id:p.id})
+            if(window.confirm('Change '+p.name+' to '+title(role)+'? '+summary(role)+'. Removed permissions trigger an email.'))run('change',{role,id:p.id})
           }}/>
-          <button className="danger" onClick={()=>window.confirm('Revoke access for '+p.email+'?')&&run('revoke',{id:p.id})}>Revoke access</button>
+          <button className="danger" onClick={()=>window.confirm('Revoke access for '+p.email+' and notify them by email?')&&run('revoke',{id:p.id})}>Revoke access</button>
         </>}
       </fieldset>)}
+      <details className="revokedStaff">
+        <summary>Revoked access ({revoked.length})</summary>
+        {!revoked.length&&<p>No revoked accounts.</p>}
+        {revoked.map(p=><fieldset key={p.id} disabled={busy}>
+          <strong>{p.name}</strong><div>{p.email}</div>
+          <p>Previous role · {title(p.role)}</p>
+          <form onSubmit={e=>{
+            e.preventDefault()
+            restore(p,new FormData(e.currentTarget).get('role'))
+          }}>
+            <Role roles={data.roles} initial={p.role}/>
+            <button className="button">Restore access</button>
+          </form>
+          <button type="button" className="danger" onClick={()=>remove(p)}>Delete user permanently</button>
+        </fieldset>)}
+      </details>
       <details><summary>Recent activity</summary>
         {data.events.map(e=><p key={e.id}>{new Date(e.happened_at).toLocaleString()} · {e.action} · {identify(e.target)}
           {e.before_role&&' · '+title(e.before_role)}{e.after_role&&' → '+title(e.after_role)}<br/>

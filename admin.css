@@ -86,3 +86,6 @@
 .staffPanel .staffChoice input{width:20px;height:20px;min-height:0;flex:none;accent-color:#99691c}
 .staffPanel summary{cursor:pointer;padding:12px 0;border-bottom:1px solid var(--line)}
 .staffPanel h3{margin-top:20px}
+
+.revokedStaff{margin:20px 0}
+.revokedStaff .danger{margin-top:16px;min-height:44px}

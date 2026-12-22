@@ -1,3 +1,4 @@
+import {sendStaffNotices} from '../server/staffNotices.mjs'
 import {previewAllowed,accessStatus,staffBranch,staffProject} from '../staffEnvironment.js'
 import {inviteFromFragment,staffCallback} from '../invite.js'
 import assert from 'node:assert/strict'
@@ -129,6 +130,14 @@ await denied(post('staff',{action:'activate'}))
 const {body}=await post('owner',{action:'list'})
 assert.equal(body.people.find(p=>p.id===other).status,'revoked')
 assert.deepEqual(body.events.slice(0,5).map(e=>e.action),['revoke','change','change','activate','invite'])
+const removeUser={action:'delete',id:other,email:invite.email}
+await denied(post('staff',removeUser))
+await denied(post('owner',{...removeUser,id:admin}))
+await denied(post('owner',{...removeUser,email:'wrong@example.test'}))
+await blocked(backend.command(other,'delete',removeUser))
+await blocked(asUser(admin,'select staff_mail()'))
+await blocked(asUser(other,'select * from hbee_private.staff_notices'))
+assert.equal(body.unsent,1)
 const custom={action:'saveRole',name:'Stock assistant',permissions:['products']}
 await denied(post('staff',custom))
 assert.equal((await post('owner',{...custom,role:'owner'})).status,400)
@@ -147,6 +156,23 @@ assert.equal(sends,1)
 assert.equal((await post('owner',restore)).body.status,'active')
 await denied(post('owner',restore))
 assert.equal(await role(other),code)
+await denied(post('owner',removeUser))
+assert.equal((await post('owner',{action:'list'})).body.unsent,0)
+const service={rpc:async(fn,params)=>{
+  assert.equal(fn,'staff_mail')
+  return {data:(await db.query('select staff_mail($1) message',[params.delivered||null])).rows[0].message}
+}}
+const env={VERCEL_ENV:'production',RESEND_API_KEY:'test',HBEE_STAFF_FROM:'team@example.test',VITE_SUPABASE_URL:'https://example.test'}
+const mail=[]
+const fakeRequest=async(url,options)=>{
+  if(String(url).startsWith('https://example.test/'))return Response.json([{name:'A & B'}])
+  assert.equal(url,'https://api.resend.com/emails')
+  mail.push({...JSON.parse(options.body),key:options.headers['Idempotency-Key']})
+  return Response.json({id:'test-only'})
+}
+let attempts=0
+backend.flushNotices=async()=>{attempts++;throw Error('offline')}
+
 assert.deepEqual(await asUser(other,'select * from orders'),[])
 await blocked(asUser(other,'select followups()'))
 await blocked(asUser(other,"select advance_order($1,'Shipped','Delivered','')",[order.id]))
@@ -156,6 +182,13 @@ assert.equal((await asUser(other,'select id from products where id=$1',[item.id]
 await denied(post('staff',{action:'health'}))
 await denied(post('staff',custom))
 assert.equal((await post('owner',{...custom,role:code,name:'Dispatch',permissions:['orders']})).status,200)
+assert.equal(attempts,1)
+assert.equal(await sendStaffNotices(service,{...env,VERCEL_ENV:'preview'},fakeRequest),false)
+assert.equal(await sendStaffNotices(service,env,fakeRequest),true)
+assert.equal(mail.length,1)
+assert.match(mail[0].text,/Products and inventory/)
+assert.match(mail[0].html,/A &amp; B/)
+assert.deepEqual(mail[0].to,[invite.email])
 assert.equal((await asUser(other,'select owner_tracking_link($1) link',[order.id]))[0].link,order.link)
 assert.ok((await asUser(other,'select id from orders')).length)
 await blocked(upload('product-photos'))
@@ -177,6 +210,45 @@ await db.query('update auth.users set encrypted_password=null where id=$1',[othe
 assert.equal((await post('owner',restore)).body.status,'invited')
 assert.equal(await role(other),null)
 await noOperations()
+await denied(post('owner',removeUser))
+assert.equal((await post('owner',revoke)).status,200)
+assert.equal(await role(other),null)
+assert.equal(await sendStaffNotices(service,env,async(url,options)=>{
+  if(String(url).includes('example.test'))return fakeRequest(url,options)
+  return new Response('',{status:503})
+}),false)
+assert.equal((await post('owner',{action:'list'})).body.unsent,1)
+await db.query("update hbee_private.staff_notices set retry_at=now()")
+backend.flushNotices=()=>sendStaffNotices(service,env,fakeRequest)
+await denied(post('staff',{action:'retryNotices'}))
+assert.equal((await post('owner',{action:'retryNotices'})).status,200)
+assert.equal(mail.length,2)
+assert.match(mail[1].subject,/access revoked/)
+assert.equal((await post('owner',{action:'list'})).body.unsent,0)
+await db.exec("alter table storage.objects add column owner_id text")
+await db.query('update storage.objects set owner_id=$1',[other])
+assert.equal((await post('owner',removeUser)).status,409)
+await db.query('update storage.objects set owner_id=null')
+assert.equal((await post('owner',removeUser)).status,200)
+assert.equal((await db.query('select * from auth.users where id=$1',[other])).rows.length,0)
+const afterDelete=(await post('owner',{action:'list'})).body
+assert.equal(afterDelete.people.some(person=>person.id===other),false)
+assert.equal(afterDelete.events[0].action,'delete')
+assert.equal(await role(admin),'owner')
+await denied(post('owner',removeUser))
+// Changing a shared role must notify every affected active user, once each.
+const second=randomUUID()
+await db.query("insert into auth.users(id,email) values($1,'second@example.test')",[second])
+await db.query("insert into product_admins(user_id,staff_role) values($1,$2)",[second,code])
+assert.equal((await post('owner',{action:'change',id:dev,role:code})).status,200)
+assert.equal(mail.length,2)
+assert.equal((await post('owner',{...custom,role:code,permissions:['diagnostics']})).status,200)
+assert.deepEqual(mail.slice(2).map(m=>m.to[0]).sort(),['legacy@example.test','second@example.test'])
+assert.ok(mail.slice(2).every(m=>m.text.includes('Discount codes')))
+assert.equal(new Set(mail.map(m=>m.key)).size,4)
+assert.equal((await post('owner',{...custom,role:code,permissions:['diagnostics','orders']})).status,200)
+assert.equal(mail.length,4)
+console.log('PASS: staff notices, failure isolation, retries, revoked-only deletion, storage safeguards, retained history')
 console.log('PASS: reusable roles, restricted restore, pending setup, own name, separate inventory, orders, discounts and health')
 console.log('PASS: Owner, Sales Manager, Developer, invite activation, direct API, RLS, storage, self-promotion, last owner, audit, same-session revocation')
 await db.close()

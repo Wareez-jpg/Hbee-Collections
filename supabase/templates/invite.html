@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<body style="margin:0;background:#f3ede3;color:#241e17;font-family:Arial,sans-serif">
+  <div style="display:none;max-height:0;overflow:hidden">Set your password to join the team.</div>
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f3ede3">
+    <tr><td align="center" style="padding:28px 12px">
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background:#fffbf3;border:1px solid #e1cfac;border-radius:14px">
+        <tr><td align="center" style="padding:32px 20px;background:#181511;color:#f4cc75;border-radius:14px 14px 0 0">
+          <div style="font:27px Georgia,serif">{{ if .Data.staff_business }}{{ .Data.staff_business }}{{ else }}Staff invitation{{ end }}</div>
+          <div style="font-size:11px;letter-spacing:3px;margin-top:12px">TEAM ACCESS</div>
+        </td></tr>
+        <tr><td style="padding:32px 26px;font-size:16px;line-height:1.6">
+          <h1 style="font:30px Georgia,serif;margin:0 0 18px">Welcome to the team</h1>
+          <p>You have been invited to the staff dashboard. Set a password to accept your invitation and open the tools assigned to you.</p>
+          <p style="margin:28px 0"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#f4cc75;color:#211909;padding:15px 24px;border-radius:9px;text-decoration:none;font-weight:bold">Set up staff access</a></p>
+          <p style="font-size:14px;color:#645948">This link is personal and can only be used once. If it expires, ask the owner for a new setup link.</p>
+          <p style="border-top:1px solid #dfd2ba;padding-top:18px;font-size:13px;color:#645948">If you weren't expecting this invitation, you can ignore it. Please don't forward this email.</p>
+        </td></tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>

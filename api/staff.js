@@ -1,3 +1,5 @@
+import {readBrand} from '../server/branding.mjs'
+import {sendStaffNotices} from '../server/staffNotices.mjs'
 import {createClient} from '@supabase/supabase-js'
 
 const validRole=role=>typeof role==='string'&&(['sales','developer'].includes(role)||/^custom:[0-9a-f-]{36}$/.test(role))
@@ -23,12 +25,25 @@ export async function staffRequest(req,origin,backend){
     }
     if(roleName!=='owner')return denied()
     if(action==='list')return {status:200,body:await command('list')}
+    async function notify(){
+      try{await backend.flushNotices?.()}catch{ /* Committed changes remain effective. Pending notices are visible to the Owner. */ }
+    }
+    if(action==='retryNotices'){
+      await notify()
+      return {status:200,body:{ok:true}}
+    }
+    if(action==='delete'){
+      if(!idPattern.test(id)||id===actor||typeof email!=='string'||!email.trim())return denied()
+      return {status:200,body:await command('delete',{id,email:email.trim()})}
+    }
     if(action==='saveRole'){
       const {permissions}=req.body
       if(typeof name!=='string'||!name.trim()||name.length>48||(role!=null&&(!validRole(role)||!role.startsWith('custom:')))||
         !Array.isArray(permissions)||!permissions.length||permissions.some(p=>!['products','orders','diagnostics','discounts'].includes(p)))
         return fail(400,'Choose a role name and at least one permission.')
-      return {status:200,body:await command('saveRole',{name:name.trim(),role,permissions})}
+      const body=await command('saveRole',{name:name.trim(),role,permissions})
+      if(role)await notify()
+      return {status:200,body}
     }
     if(action==='restore'){
       if(!idPattern.test(id)||id===actor||!validRole(role)||typeof email!=='string')return denied()
@@ -58,9 +73,11 @@ export async function staffRequest(req,origin,backend){
       if(!idPattern.test(id)||id===actor||!['change','revoke'].includes(action)||
          (action==='change'&&!validRole(role)))return denied()
       await command(action,{id,role:action==='change'?role:undefined})
+      await notify()
     }
     return {status:200,body:{ok:true}}
   }catch(error){
+    if(error?.code==='HB001')return fail(409,'Transfer ownership of stored files in Supabase before deleting this login. No files were removed.')
     if(req.body?.action==='saveRole'&&error?.code==='23505')return fail(409,'That role name is already in use.')
     return fail(403,'Request rejected. Refresh and check the account status.')
   }
@@ -77,6 +94,7 @@ export default async function handler(req,res){
   const service=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   const result=await staffRequest(req,origin,{
     emailConfigured:Boolean(process.env.RESEND_API_KEY?.trim()&&process.env.HBEE_ORDER_EMAIL?.trim()),
+    flushNotices:()=>sendStaffNotices(service),
     async setupLink(email,redirectTo){
       const {error}=await service.auth.resetPasswordForEmail(email,{redirectTo})
       return !error
@@ -90,7 +108,8 @@ export default async function handler(req,res){
       return !error&&data?.staff_role
     },
     async invite(email,redirectTo){
-      const {data,error}=await service.auth.admin.inviteUserByEmail(email,{redirectTo})
+      const brand=await readBrand(url,key)
+      const {data,error}=await service.auth.admin.inviteUserByEmail(email,{redirectTo,data:{staff_business:brand.name}})
       return !error&&data.user?.id
     },
     async command(actor_id,command,payload){
