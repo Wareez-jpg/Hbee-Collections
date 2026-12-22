@@ -20,6 +20,15 @@ export async function staffRequest(req,origin,backend){
     if(action==='health'&&roleName==='developer')return {status:200,body:{emailConfigured:backend.emailConfigured===true}}
     if(roleName!=='owner')return denied()
     if(action==='list')return {status:200,body:await command('list')}
+    if(action==='resend'){
+      if(!idPattern.test(id)||id===actor)return denied()
+      const {people}=await command('list')
+      const pending=people.find(p=>p.id===id&&p.status==='invited'&&roles.includes(p.role))
+      if(!pending?.email)return denied()
+      if(!await backend.setupLink(pending.email,origin+'/?staff=invite'))
+        return fail(409,'Unable to send setup link. Check email limits and try again later.')
+      return {status:200,body:{ok:true}}
+    }
     if(action==='invite'){
       if(!roles.includes(role)||typeof name!=='string'||!name.trim()||name.length>80||
         typeof email!=='string'||email.length>254||!/^\S+@[^@\s]+\.[^@\s]+$/.test(email))return fail(400,'Check the name, email and role.')
@@ -47,6 +56,10 @@ export default async function handler(req,res){
   const service=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   const result=await staffRequest(req,origin,{
     emailConfigured:Boolean(process.env.RESEND_API_KEY?.trim()&&process.env.HBEE_ORDER_EMAIL?.trim()),
+    async setupLink(email,redirectTo){
+      const {error}=await service.auth.resetPasswordForEmail(email,{redirectTo})
+      return !error
+    },
     async verify(token){
       const {data,error}=await service.auth.getUser(token)
       return !error&&data.user?.id

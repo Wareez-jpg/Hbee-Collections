@@ -263,5 +263,5 @@ function App(){
     </footer>
   </>
 }
-const accepting=new URLSearchParams(location.search).get('staff')==='invite'
-createRoot(document.getElementById('root')).render(accepting?<AcceptInvite tokens={consumeInvite()}/>:<BusinessProvider><App/></BusinessProvider>)
+const invitation=consumeInvite()
+createRoot(document.getElementById('root')).render(invitation!==undefined?<AcceptInvite tokens={invitation}/>:<BusinessProvider><App/></BusinessProvider>)

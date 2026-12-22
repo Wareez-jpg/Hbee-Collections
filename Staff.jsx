@@ -1,4 +1,4 @@
-import {inviteFromFragment} from './invite'
+import {staffCallback} from './invite'
 import React,{useEffect,useState} from 'react'
 import {client,checked,staffSandbox} from './productStore'
 
@@ -34,7 +34,7 @@ export default function Staff(){
         form?.reset()
       }
       setData(await request('list'))
-      show(({invite:'Invitation sent. Access starts after password setup.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
+      show(({invite:'Invitation sent. Access starts after password setup.',resend:'Setup link requested. Open the newest password reset email.',change:'Role updated.',revoke:'Access revoked.'})[action]||'')
     }catch(error){setData(null);show(error.message)}
     finally{setBusy(false)}
   }
@@ -63,6 +63,9 @@ export default function Staff(){
       {data.people.map(p=><fieldset key={p.id} disabled={busy}>
         <strong>{p.name}</strong><div>{p.email}</div>
         <p>{labels[p.role]} · {p.status}</p>
+        {p.status==='invited'&&p.role!=='owner'&&<button className="button secondary" onClick={()=>{
+          if(window.confirm('Send a new password setup link to '+p.email+'?'))run('resend',{id:p.id})
+        }}>Send new setup link</button>}
         {p.role!=='owner'&&p.status!=='revoked'&&<>
           <Role value={p.role} onChange={e=>{
             const role=e.target.value
@@ -83,8 +86,8 @@ export default function Staff(){
 // Read the trusted Supabase invite redirect only on the dedicated callback.
 // Remove the fragment before rendering any links or starting storefront requests.
 export function consumeInvite(){
-  const tokens=inviteFromFragment(location.hash)
-  history.replaceState(null,'','/?staff=invite')
+  const tokens=staffCallback(location.search,location.hash)
+  if(tokens!==undefined)history.replaceState(null,'','/?staff=invite')
   return tokens
 }
 export function AcceptInvite({tokens}){
@@ -121,7 +124,7 @@ export function AcceptInvite({tokens}){
     finally{setBusy(false)}
   }
   return <main className="admin wrap narrow"><h2>Set up staff access</h2>
-    {!tokens?<p>Invitation unavailable or expired. Contact the Owner.</p>:
+    {!tokens?<p>This link is incomplete, expired or already used. Ask the Owner for a fresh invitation and open the newest email.</p>:
     <form onSubmit={submit}>
       {recipient&&<p>Continue only if {recipient.email} is your email address.</p>}
       <label>New password<input type="password" name="password" autoComplete="new-password" required minLength={12}/></label>

@@ -1,11 +1,24 @@
 import {previewAllowed,accessStatus,staffBranch,staffProject} from '../staffEnvironment.js'
-import {inviteFromFragment} from '../invite.js'
+import {inviteFromFragment,staffCallback} from '../invite.js'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {admin,other,db,asUser,once} from './fixture.mjs'
 import {seedLocal} from './seedLocal.mjs'
 import {staffRequest} from '../api/staff.js'
 
+for(const search of ['', '?staff=invite']){
+  assert.deepEqual(staffCallback(search,'#access_token=a&refresh_token=b&type=invite'),{access_token:'a',refresh_token:'b'})
+  assert.equal(staffCallback(search,'#error=access_denied&error_code=otp_expired'),null)
+  assert.equal(staffCallback(search,'#type=invite&access_token=a'),null)
+}
+assert.equal(staffCallback('?staff=invite',''),null)
+assert.equal(staffCallback('?staff=invite','#type=recovery&token_hash=x'),null)
+assert.deepEqual(staffCallback('?type=invite&token_hash=x',''),{type:'invite',token_hash:'x'})
+assert.deepEqual(staffCallback('?staff=invite','#token_hash=x'),{type:'invite',token_hash:'x'})
+for(const search of ['','?staff=invite'])
+  assert.deepEqual(staffCallback(search,'#type=recovery&access_token=a&refresh_token=b'),{access_token:'a',refresh_token:'b'})
+for(const hash of ['','#shop','#admin/staff','#token_hash=x'])
+  assert.equal(staffCallback('',hash),undefined)
 assert.deepEqual(inviteFromFragment('#type=invite&access_token=a&refresh_token=b'),{access_token:'a',refresh_token:'b'})
 assert.deepEqual(inviteFromFragment('#token_hash=example'),{type:'invite',token_hash:'example'})
 for(const hash of ['#type=invite','#type=recovery&access_token=a&refresh_token=b','#error=expired','#access_token=a'])assert.equal(inviteFromFragment(hash),null)
@@ -51,6 +64,14 @@ assert.equal((await post('owner',{...invite,role:'owner'})).status,400)
 assert.equal(sends,0)
 assert.equal((await post('owner',invite)).status,200)
 assert.equal(sends,1)
+const resend={action:'resend',id:other,email:'not-the-recipient@example.test'}
+let replacement
+backend.setupLink=async(email,url)=>{replacement={email,url};return true}
+await denied(post('staff',resend))
+await denied(post('owner',{...resend,id:admin}))
+assert.equal(replacement,undefined)
+assert.equal((await post('owner',resend)).status,200)
+assert.deepEqual(replacement,{email:invite.email,url:origin+'/?staff=invite'})
 assert.equal(await role(other),null)
 await denied(post('staff',{action:'activate'}))
 await db.query("update auth.users set email_confirmed_at=now(),encrypted_password='fixture' where id=$1",[other])
@@ -58,6 +79,7 @@ assert.equal((await asUser(other,'select pending_staff_invite() ok'))[0].ok,true
 assert.equal((await post('staff',{action:'activate'})).status,200)
 await denied(post('staff',{action:'activate'}))
 assert.equal(await role(other),'sales')
+await denied(post('owner',resend))
 await denied(post('staff',{action:'list'}))
 await denied(post('staff',{...change,role:'owner',actor_id:admin}))
 await denied(post('owner',{...change,role:'owner'}))
