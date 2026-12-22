@@ -23,13 +23,16 @@ export function staffNotice(message,brand){
 // No recipient, sender or notice text comes from the browser.
 export async function sendStaffNotices(service,env=process.env,request=fetch){
   const key=env.RESEND_API_KEY,from=(env.HBEE_STAFF_FROM||env.HBEE_RECEIPT_FROM||'').trim()
-  if(env.VERCEL_ENV!=='production'||!key||!/^[-a-z0-9._+]+@[-a-z0-9.]+\.[a-z]{2,}$/i.test(from))return false
+  const testInbox=env.HBEE_ORDER_EMAIL?.trim().toLowerCase()
+  if(env.VERCEL_ENV!=='production'||!key||!/^[-a-z0-9._+]+@[-a-z0-9.]+\.[a-z]{2,}$/i.test(from||testInbox||''))return false
   const deadline=Date.now()+15000
   let brand
   for(let i=0;i<20&&Date.now()<deadline;i++){
     const {data:item,error}=await service.rpc('staff_mail',{})
     if(error)return false
     if(!item)return true
+    // Resend's test sender can only reach the account inbox. Never redirect another person's notice.
+    if(!from&&item.recipient.toLowerCase()!==testInbox)continue
     brand??=await readBrand(env.VITE_SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,request)
     const result=await sendMail({key,from,to:item.recipient,brand},staffNotice(item,brand),'staff-'+item.id,request)
     if(!result.id){if(result.retry)return false;continue}
