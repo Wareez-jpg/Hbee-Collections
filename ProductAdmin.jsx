@@ -306,7 +306,9 @@ export default function ProductAdmin({route}){
     event.preventDefault()
     const form=new FormData(event.currentTarget)
     setError('')
-    try{checked(await client.auth.signInWithPassword({email:form.get('email').trim(),password:form.get('password')}))}
+    const email=form.get('email').trim()
+    if(staffSandbox&&/@example\.test$/i.test(email))return setError('Use your @example.com preview email and its saved preview password. The .test accounts work locally only.')
+    try{checked(await client.auth.signInWithPassword({email,password:form.get('password')}))}
     catch{setError('Sign-in failed. Check your account and try again.')}
   }
   async function logout(){
@@ -344,6 +346,16 @@ export default function ProductAdmin({route}){
       </>:
       <form onSubmit={login}>
         <h2>Staff sign in</h2>
+        {import.meta.env.DEV&&import.meta.env.VITE_LOCAL_SESSION&&import.meta.env.VITE_PRACTICE_LOGINS?.length>0&&
+          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
+            {import.meta.env.VITE_PRACTICE_LOGINS.map(({email,password})=>
+              <button key={email} type="button" onClick={event=>{
+                const form=event.currentTarget.form
+                form.elements.email.value=email
+                form.elements.password.value=password
+                form.requestSubmit()
+              }}>Try {{owner:'Owner',sales:'Sales Manager',developer:'Developer'}[email.split('@')[0]]}</button>)}
+          </div>}
         <label>Email<input name="email" autoComplete="username" type="email" required/></label>
         <label>Password<input name="password" autoComplete="current-password" type="password" required/></label>
         <button className="button">Sign in</button>
