@@ -1,18 +1,25 @@
-import {testProject} from './staffEnvironment'
+import {staffProject,diagnosticRequest} from './staffEnvironment'
 import {saveGallery} from './gallery'
 import {practising} from './practice'
 import {shopPieces} from './storefront'
 import {createClient} from '@supabase/supabase-js'
 import {useEffect,useState} from 'react'
 
-export const staffSandbox=import.meta.env.VITE_STAFF_SANDBOX===true
+export const staffSandbox=import.meta.env.MODE==="diagnostics"||import.meta.env.VITE_STAFF_SANDBOX===true
 const project=import.meta.env.VITE_SUPABASE_URL
-const url=staffSandbox&&project!==testProject?undefined:project
+const url=staffSandbox&&project!==staffProject?undefined:project
 const key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 export const configured=Boolean(url || key)
 const valid=/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || /^http:\/\/127\.0\.0\.1:\d+$/.test(url)
 export const client=valid && key?.startsWith('sb_publishable_') ?
-  createClient(url,key,{auth:{detectSessionInUrl:false,storage:window.sessionStorage,
+  createClient(url,key,{
+    ...(staffSandbox?{global:{fetch:(input,options={})=>{
+      const target=new URL(input.url||input)
+      if(target.origin!==staffProject||!diagnosticRequest(options.method||input.method||'GET',target.pathname))
+        throw Error('Changes are disabled here. Use the live dashboard to save changes.')
+      return fetch(input,options)
+    }}}:{}),
+    auth:{detectSessionInUrl:false,storage:window.sessionStorage,
     ...(import.meta.env.DEV && import.meta.env.VITE_LOCAL_SESSION ? {storageKey:import.meta.env.VITE_LOCAL_SESSION} : {})}}) : null
 
 export function checked({data,error}){

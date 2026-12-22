@@ -1,4 +1,4 @@
-import {previewAllowed,accessStatus,testBranch,testProject} from '../staffEnvironment.js'
+import {previewAllowed,accessStatus,staffBranch,staffProject} from '../staffEnvironment.js'
 import {inviteFromFragment} from '../invite.js'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -9,9 +9,9 @@ import {staffRequest} from '../api/staff.js'
 assert.deepEqual(inviteFromFragment('#type=invite&access_token=a&refresh_token=b'),{access_token:'a',refresh_token:'b'})
 assert.deepEqual(inviteFromFragment('#token_hash=example'),{type:'invite',token_hash:'example'})
 for(const hash of ['#type=invite','#type=recovery&access_token=a&refresh_token=b','#error=expired','#access_token=a'])assert.equal(inviteFromFragment(hash),null)
-assert.equal(previewAllowed('preview',testBranch,testProject),true)
-assert.equal(previewAllowed('preview',testBranch,'https://wrong.supabase.co'),false)
-assert.equal(previewAllowed('preview','other',testProject),false)
+assert.equal(previewAllowed('preview',staffBranch,staffProject),true)
+assert.equal(previewAllowed('preview',staffBranch,'https://wrong.supabase.co'),false)
+assert.equal(previewAllowed('preview','other',staffProject),false)
 assert.equal(accessStatus(null,{code:'PGRST202'}),'missing')
 assert.equal(accessStatus(null,{code:'network'}),'unavailable')
 assert.equal(accessStatus(null,null),'denied')

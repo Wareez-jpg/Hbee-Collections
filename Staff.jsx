@@ -38,15 +38,15 @@ export default function Staff(){
     }catch(error){setData(null);show(error.message)}
     finally{setBusy(false)}
   }
-  useEffect(()=>{run('list')},[])
+  useEffect(()=>{if(!staffSandbox)run('list')},[])
   const identify=id=>data.people.find(p=>p.id===id)?.email||id
   return <section className="staffPanel">
     <a className="inline" href="#admin">← Dashboard</a>
     <h2>Staff &amp; Permissions</h2>
     <p>Sales Managers handle products and orders. Developers can check technical status only.</p>
     <p role="status">{busy?'Working…':message}</p>
-    {!data?<button disabled={busy} onClick={()=>run('list')}>Refresh</button>:<>
-      {staffSandbox?<p>Test accounts only. Email invitations are disabled in this preview.</p>:<form onSubmit={e=>{
+    {staffSandbox?<p>Staff management requires the live dashboard.</p>:!data?<button disabled={busy} onClick={()=>run('list')}>Refresh</button>:<>
+      <form onSubmit={e=>{
         e.preventDefault()
         const form=e.currentTarget
         const values=Object.fromEntries(new FormData(form))
@@ -58,7 +58,7 @@ export default function Staff(){
           <Role/>
           <button className="button">Send invitation</button>
         </fieldset>
-      </form>}
+      </form>
       <div className="row"><h3>Team</h3><button className="inline" disabled={busy} onClick={()=>run('list')}>Refresh</button></div>
       {data.people.map(p=><fieldset key={p.id} disabled={busy}>
         <strong>{p.name}</strong><div>{p.email}</div>
@@ -132,16 +132,4 @@ export function AcceptInvite({tokens}){
   </main>
 }
 
-export function Maintenance(){
-  const [result,setResult]=useState('Checking…')
-  async function check(){
-    try{
-      if(checked(await client.rpc('my_staff_role'))!=='developer')throw Error()
-      checked(await client.from('business_settings').select('id').eq('id',1).single())
-      setResult('Authentication and public database connection working.')
-    }catch{setResult('Check access and database connection.')}
-  }
-  useEffect(()=>{check()},[])
-  return <section><h2>Technical status</h2><p role="status">{result}</p>
-    <button className="button" onClick={check}>Run check</button></section>
-}
+export {Maintenance} from './Maintenance'

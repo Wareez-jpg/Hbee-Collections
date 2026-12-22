@@ -8,38 +8,37 @@ The staff migration is separate from Stage 6C and branding.
 | --- | --- |
 | Owner | All business controls, identity, reports, delivery fees and staff administration |
 | Sales Manager | Catalogue, product photos, inventory and Trash, customer follow-ups, order details, printing and fulfilment including tracking |
-| Developer | Auth and public database diagnostics only |
+| Developer | Read-only Developer Tools & System Health |
 
 The public catalogue, branding and normal customer features remain public. Managers see individual order amounts and customer details for fulfilment. They have no report dashboard, discount administration, business identity controls, staff controls or direct payment writes. No role can manufacture a successful payment. Revocation blocks new privileged requests, including those with an existing session. Previously downloaded content cannot be recalled. The dashboard rechecks access on navigation, focus and every minute.
 
-## Isolated Vercel preview
+## Developer diagnostics and account cutover
 
-Only codex/staff-permissions uses Hbee-staff-preview. Use the [branch alias](https://hbee-collections-git-codex-staff-permissions-wareez-jpg1.vercel.app/#admin) so the server can check the exact origin. Sign in with owner@example.com, sales@example.com or developer@example.com and the corresponding random password outside Git. These are fictional accounts with separate data. The preview disables outgoing invitations, payment and order submission. Use seeded orders to test fulfilment. Revoking a test login persists until a database administrator restores it.
+The local diagnostics mode and the staff branch preview use the actual Supabase project. Each active role can open its own dashboard. Business changes and staff administration are disabled here. Auth requests and business reads use the public client key and the signed-in session. Database policies still determine access outside the app. Never use a real login on an untrusted branch or an old preview.
 
-The branch requires its own VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, VITE_STORE_CURRENCY, STAFF_SITE_ORIGIN and server-only STAFF_PREVIEW_SECRET. Never use the production server secret for previews.
+1. In Hbee-dev check the backups and confirm exactly two existing admins. Run the query below. Stop if the emails differ, either confirmation is missing or the staff migration has already been applied.
 
-## Isolated development
+~~~sql
+select u.email, u.email_confirmed_at, to_regprocedure('public.my_staff_role()') as existing_staff_function
+from public.product_admins a left join auth.users u on u.id=a.user_id;
+~~~
 
-Run `npm run dev` for isolated local practice at http://127.0.0.1:5195/#admin, or `npm run dev:staff` and open http://127.0.0.1:5186/#admin. The in-memory test database resets on exit. Stop any other practice server on ports 5186 and 5187 first.
+2. The private .env.staff.sql includes the entire migration and both verified target addresses. It is ignored by Git. To regenerate in a fresh checkout run `node server/prepareStaff.mjs <owner-email> <developer-email>` with actual addresses in place of the placeholders. Run the full script once in the Hbee-dev SQL Editor. For a dry run first replace only the final COMMIT with ROLLBACK in the editor. Applying COMMIT changes live access immediately. The previous admin loses business access. The old live admin interface cannot show the new roles until a production release. No password changes or invitations are required. Do not rerun the raw migration or push it again.
 
-| Login | Disposable password |
-| --- | --- |
-| owner@example.test | disposable-test |
-| sales@example.test | sales-local-test |
-| developer@example.test | developer-local-test |
+3. Run `npm run dev` and open http://127.0.0.1:5195/#admin. Verify Owner access to the dashboard and Developer access to system health separately. Run Full Diagnostics verifies the role, secure browser context, Auth session, public settings, catalogue and one published photo if available. Email configuration is production-only and does not prove delivery. No Paystack requests are made. Run `npm test` for offline fixtures.
 
-Only this disposable fixture prints simulated invitations to the terminal for new @example.test addresses. Never use real passwords here. No email leaves this fixture. Run `npm test` and `npm run build` before release.
+4. For a future preview, scope VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY to Preview on codex/staff-permissions using the same two public values as .env.local. Remove the obsolete STAFF_PREVIEW_SECRET and STAFF_SITE_ORIGIN overrides for this branch. Keep protected preview access enabled. Do not add service keys, cron secrets or mail credentials. Review the exact code before pushing the branch. Push only when ready to create a preview, then open its protected #admin URL. Verify the deployment URL and commit before entering credentials. Never promote that build.
 
-## Release procedure after approval
+5. Retire the old test deployments and old project only after confirming nothing is needed. Check the project ref zxvdbypdnuhnatrhfivh and name Hbee-staff-preview before deletion. Keep Hbee-dev (lsenghkpzjboaxjemflu). Remove old test passwords separately.
 
-1. Back up the database. Recheck the approved confirmed Supabase Auth account and current product_admins membership. Confirm that all remaining legacy admins should become Developers. No Auth users or order history are removed. The release deliberately supports one protected Owner. Any future transfer needs a separate, reviewed database operation.
-2. In the same transaction as `supabase/migrations/20261222000100_staff.sql`, immediately after BEGIN, supply `SET LOCAL app.approved_owner_email = '<confirmed owner email>';` privately. Do not commit the value. The migration aborts on missing or ambiguous matches or unexpected legacy function definitions. Do not run a blind database push against a project previously migrated through the SQL editor.
-3. The Vercel production origin defaults to the existing hbee-collections.vercel.app domain. For a domain change set server-only `STAFF_SITE_ORIGIN` to the exact HTTPS storefront origin without a trailing slash. Verify `SUPABASE_SERVICE_ROLE_KEY` is available only to the server. Keep the existing public URL and publishable key. Never prefix either private value with VITE_.
-4. In Supabase Auth allow the exact redirect `https://hbee-collections.vercel.app/?staff=invite` for this deployment. The built-in template redirects with a session and is limited to Supabase team addresses. Configure production SMTP for external recipients. For a custom Invite user template use the following link. Keep invitation links private. The application clears the URL fragment immediately. With a custom template it exchanges the one-time token on form submission.
+## Future production release
+
+1. The Vercel production origin defaults to the existing hbee-collections.vercel.app domain. For a domain change set server-only `STAFF_SITE_ORIGIN` to the exact HTTPS storefront origin without a trailing slash. Verify `SUPABASE_SERVICE_ROLE_KEY` is available only to the server. Keep the existing public URL and publishable key. Never prefix either private value with VITE_.
+2. In Supabase Auth allow the exact redirect `https://hbee-collections.vercel.app/?staff=invite` for this deployment. The built-in template redirects with a session and is limited to Supabase team addresses. Configure production SMTP for external recipients. For a custom Invite user template use the following link. Keep invitation links private. The application clears the URL fragment immediately. With a custom template it exchanges the one-time token on form submission.
 
    `<a href="{{ .RedirectTo }}#token_hash={{ .TokenHash }}">Set your password</a>`
 
-5. Deploy the matching dashboard and API together. Verify Owner sign-in, the other account's limited access, a controlled external invite, role changes, audit events and revocation. Do not re-run old product_admins setup snippets. Do not grant browser roles access to staff_command or the audit schema.
+3. Deploy the matching dashboard and API together. Verify Owner sign-in, the other account's limited access, a controlled external invite, role changes, audit events and revocation. Do not re-run old product_admins setup snippets. Do not grant browser roles access to staff_command or the audit schema.
 
 ## Invite the first Sales Manager
 

@@ -10,9 +10,11 @@ const assets=new Map([
   ['eng.traineddata.gz','@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz']
 ])
 const {VERCEL_ENV,VERCEL_GIT_COMMIT_REF,VITE_SUPABASE_URL}=process.env
-if(VERCEL_GIT_COMMIT_REF==='codex/staff-permissions'&&!previewAllowed(VERCEL_ENV,VERCEL_GIT_COMMIT_REF,VITE_SUPABASE_URL))
-  throw Error('Staff preview requires the isolated test project.')
-export default {define:{'import.meta.env.VITE_STAFF_SANDBOX':JSON.stringify(VERCEL_ENV==='preview'&&VERCEL_GIT_COMMIT_REF==='codex/staff-permissions')},plugins:[{
+if(!previewAllowed(VERCEL_ENV,VERCEL_GIT_COMMIT_REF,VITE_SUPABASE_URL))
+  throw Error('Check the staff preview branch and project.')
+export default {define:{
+  'import.meta.env.VITE_STAFF_SANDBOX':JSON.stringify(VERCEL_ENV==='preview'),
+},plugins:[{
   name:'hbee-ocr-assets',
   configureServer(server){
     server.middlewares.use('/ocr',(req,res,next)=>{

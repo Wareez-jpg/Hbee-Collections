@@ -1,4 +1,3 @@
-import {previewAllowed} from '../staffEnvironment.js'
 import {createClient} from '@supabase/supabase-js'
 
 const roles=['sales','developer']
@@ -17,7 +16,9 @@ export async function staffRequest(req,origin,backend){
     const {action,id,role,name,email}=req.body||{}
     const command=(op,data={})=>backend.command(actor,op,data)
     if(action==='activate')return {status:200,body:await command('activate')}
-    if(await backend.role(actor)!=='owner')return denied()
+    const roleName=await backend.role(actor)
+    if(action==='health'&&roleName==='developer')return {status:200,body:{emailConfigured:backend.emailConfigured===true}}
+    if(roleName!=='owner')return denied()
     if(action==='list')return {status:200,body:await command('list')}
     if(action==='invite'){
       if(!roles.includes(role)||typeof name!=='string'||!name.trim()||name.length>80||
@@ -37,17 +38,15 @@ export async function staffRequest(req,origin,backend){
 
 export default async function handler(req,res){
   res.setHeader('Cache-Control','no-store')
-  const {VITE_SUPABASE_URL:url,STAFF_SITE_ORIGIN:configured,VERCEL_ENV,VERCEL_GIT_COMMIT_REF}=process.env
-  const preview=VERCEL_ENV==='preview'
-  if(!previewAllowed(VERCEL_ENV,VERCEL_GIT_COMMIT_REF,url))return res.status(503).json({error:'Preview project mismatch.'})
-  const key=preview?process.env.STAFF_PREVIEW_SECRET:process.env.SUPABASE_SERVICE_ROLE_KEY
-  if(preview&&['invite','activate'].includes(req.body?.action))
-    return res.status(403).json({error:'Use the isolated preview accounts. Email invitations are disabled.'})
+  const {VITE_SUPABASE_URL:url,STAFF_SITE_ORIGIN:configured,VERCEL_ENV}=process.env
+  if(VERCEL_ENV==='preview')return res.status(403).json({error:'Staff changes disabled in preview.'})
+  const key=process.env.SUPABASE_SERVICE_ROLE_KEY
   const origin=configured||(VERCEL_ENV==='production'?'https://hbee-collections.vercel.app':'')
   if(!url||!key||!origin||!/^https:\/\/[a-z0-9.-]+$/i.test(origin)||req.headers.host!==new URL(origin).host)
     return res.status(503).json({error:'Staff management is not configured.'})
   const service=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}})
   const result=await staffRequest(req,origin,{
+    emailConfigured:Boolean(process.env.RESEND_API_KEY?.trim()&&process.env.HBEE_ORDER_EMAIL?.trim()),
     async verify(token){
       const {data,error}=await service.auth.getUser(token)
       return !error&&data.user?.id

@@ -75,3 +75,9 @@
 .staffPanel{overflow-wrap:anywhere}
 .staffPanel fieldset{margin:1rem 0;min-width:0;padding:1rem;border:1px solid currentColor;border-radius:12px}
 .staffPanel button,.staffPanel select,.staffPanel summary{min-height:44px}
+
+.healthItem{display:grid;grid-template-columns:1fr auto;gap:6px 12px;border-top:1px solid var(--line);padding:15px 0}
+.healthItem small{grid-column:1/-1;line-height:1.5}
+.healthItem span{font-size:14px}
+.healthItem [data-state="Passed"]::before{content:"✓ "}
+.healthItem [data-state="Review"]{font-weight:bold;text-decoration:underline}

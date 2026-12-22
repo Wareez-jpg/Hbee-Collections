@@ -310,8 +310,6 @@ async function handle(req,res){
   }catch(e){console.log(method,path,e.code||'denied');res.statusCode=403;send({message:'denied',code:e.code})}
 }
 const app=await vite({envDir:false,define:{
-  'import.meta.env.VITE_PRACTICE_LOGINS':JSON.stringify(sample&&!mail&&process.argv.includes('--ephemeral')
-    ? accounts.map(({user,password})=>({email:user.email,password})) : []),
   'import.meta.env.VITE_PRACTICE':JSON.stringify(sample&&!mail),
   'import.meta.env.VITE_LOCAL_SESSION':JSON.stringify('local-'+randomUUID()),
   'import.meta.env.VITE_OWNER_MAIL_ENABLED':JSON.stringify(Boolean(mail)),

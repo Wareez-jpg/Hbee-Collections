@@ -1,4 +1,4 @@
-import {accessStatus} from './staffEnvironment'
+import {accessStatus,adminAccess} from './staffEnvironment'
 import Staff,{Maintenance} from './Staff'
 import './bulk.css'
 import {maxPhotos,productPaths} from './gallery'
@@ -16,7 +16,7 @@ import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
 import {Camera,ChevronRight,Plus,ArrowLeft} from 'lucide-react'
-import {client,checked,staffSandbox,catalogueRows,changeTrash,saveProduct,preparePhoto,usePhoto} from './productStore'
+import {client,checked,catalogueRows,changeTrash,saveProduct,preparePhoto,usePhoto} from './productStore'
 import {currency} from './shopSettings'
 import './admin.css'
 
@@ -262,7 +262,7 @@ export default function ProductAdmin({route}){
   const reference=route==='admin/orders'?'':route.slice('admin/orders/'.length)
   const [role,setRole]=useState(null)
   const owner=role==='owner'
-  const permitted=route==='admin'||owner&&['admin/staff','admin/settings','admin/discounts','admin/display','admin/slideshow'].includes(route)||orders&&(owner||role==='sales')
+  const permitted=adminAccess(role,route,orderAdmin)
   const [gallery,setGallery]=useState(false)
   const [user,setUser]=useState(null)
   const [status,setStatus]=useState('checking')
@@ -307,7 +307,6 @@ export default function ProductAdmin({route}){
     const form=new FormData(event.currentTarget)
     setError('')
     const email=form.get('email').trim()
-    if(staffSandbox&&/@example\.test$/i.test(email))return setError('Use your @example.com preview email and its saved preview password. The .test accounts work locally only.')
     try{checked(await client.auth.signInWithPassword({email,password:form.get('password')}))}
     catch{setError('Sign-in failed. Check your account and try again.')}
   }
@@ -319,11 +318,9 @@ export default function ProductAdmin({route}){
   return <main className="admin wrap narrow">
     <div className="row"><a href="#shop">← Shop</a>
       {['approved','denied','missing','unavailable'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
-    {staffSandbox&&<p><strong>Staff preview</strong> · Fictional data only. Use a preview login, never your live password.</p>}
-    {import.meta.env.DEV&&import.meta.env.VITE_LOCAL_SESSION&&<p>Local practice · Use a test account only.</p>}
     {!client?<p>Admin sign-in is unavailable. Check your store settings.</p>:
       status==='checking'?<p>Checking access…</p>:
-      status==='missing'?<p role="alert">Sign-in succeeded, but this database has no staff roles installed. Use the isolated staff preview to test permissions.</p>:
+      status==='missing'?<p role="alert">Sign-in succeeded, but this database has no staff roles installed. The Owner must complete the staff migration first.</p>:
       status==='unavailable'?<p role="alert">Unable to check staff permissions. Check your connection and retry.</p>:
       status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
       status==='approved'?<>
@@ -346,16 +343,6 @@ export default function ProductAdmin({route}){
       </>:
       <form onSubmit={login}>
         <h2>Staff sign in</h2>
-        {import.meta.env.DEV&&import.meta.env.VITE_LOCAL_SESSION&&import.meta.env.VITE_PRACTICE_LOGINS?.length>0&&
-          <div style={{display:'flex',flexWrap:'wrap',gap:8}}>
-            {import.meta.env.VITE_PRACTICE_LOGINS.map(({email,password})=>
-              <button key={email} type="button" onClick={event=>{
-                const form=event.currentTarget.form
-                form.elements.email.value=email
-                form.elements.password.value=password
-                form.requestSubmit()
-              }}>Try {{owner:'Owner',sales:'Sales Manager',developer:'Developer'}[email.split('@')[0]]}</button>)}
-          </div>}
         <label>Email<input name="email" autoComplete="username" type="email" required/></label>
         <label>Password<input name="password" autoComplete="current-password" type="password" required/></label>
         <button className="button">Sign in</button>

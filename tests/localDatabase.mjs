@@ -1,3 +1,4 @@
+import {staffSetup} from '../server/prepareStaff.mjs'
 // Run the actual migrations against isolated PostgreSQL. Only the Supabase
 // platform tables, roles and auth.uid() are simulated here.
 import { PGlite } from '@electric-sql/pglite'
@@ -50,9 +51,9 @@ export async function openDatabase(directory){
       `))
     }
     await once(file,async tx=>{
-      if(file.endsWith('_staff.sql'))await tx.exec("set local app.approved_owner_email='owner@example.test'")
       // The ledger and SQL must commit together. Remove only the outer transaction.
-      const sql=readFileSync(new URL(file,migrations),'utf8')
+      let sql=readFileSync(new URL(file,migrations),'utf8')
+      if(file.endsWith('_staff.sql'))sql=staffSetup(sql,'owner@example.test','legacy@example.test')
       return tx.exec(sql.replace(/^begin;\s*$/im,'').replace(/commit;\s*$/i,''))
     })
   }

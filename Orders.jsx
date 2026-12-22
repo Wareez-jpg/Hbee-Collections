@@ -17,7 +17,7 @@ export const testOrders=import.meta.env.DEV && import.meta.env.VITE_ORDER_TEST==
 const hosted=import.meta.env.PROD && Boolean(client)
 const mailEnabled=hosted&&!staffSandbox || testOrders && import.meta.env.VITE_OWNER_MAIL_ENABLED===true
 // Optional owner-only view for a development database after its migration.
-export const orderAdmin=hosted || testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
+export const orderAdmin=hosted || staffSandbox || testOrders || (import.meta.env.DEV && import.meta.env.VITE_ORDER_ADMIN==='true')
 export const money=value=>priceLabel({price:Number(value)},'NGN')
 const date=value=>new Date(value).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'})
 const next={Received:'Processing',Processing:'Shipped',Shipped:'Delivered'}
