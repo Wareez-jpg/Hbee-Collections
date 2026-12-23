@@ -113,6 +113,7 @@ async function handle(req,res){
       res.statusCode=result.status
       return send(result.body)
     }
+    if(path==='/rest/v1/rpc/my_staff_sessions')return send(await query('select * from my_staff_sessions()'))
     if(path==='/rest/v1/rpc/my_staff_access')return send((await query('select my_staff_access() as profile'))[0].profile)
     if(path==='/rest/v1/rpc/staff_can')return send((await query("select staff_can('diagnostics') as ok"))[0].ok)
     if(path==='/rest/v1/rpc/set_staff_name'){

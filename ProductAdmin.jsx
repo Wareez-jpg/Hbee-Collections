@@ -1,4 +1,5 @@
-import {accessStatus,adminAccess} from './staffEnvironment'
+import AccountSecurity,{Challenge,PasswordField} from './AccountSecurity'
+import {staffStatus,adminAccess} from './staffEnvironment'
 import Staff,{Maintenance} from './Staff'
 import './bulk.css'
 import {maxPhotos,productPaths} from './gallery'
@@ -260,6 +261,7 @@ function Inventory(){
 export default function ProductAdmin({route}){
   const orders=orderAdmin && (route==='admin/orders' || route.startsWith('admin/orders/'))
   const reference=route==='admin/orders'?'':route.slice('admin/orders/'.length)
+  const [signingIn,setSigningIn]=useState(false)
   const [profile,setProfile]=useState(null)
   const role=profile?.role
   const permissions=profile?.permissions||[]
@@ -274,14 +276,14 @@ export default function ProductAdmin({route}){
     let version=0
     const {data}=client.auth.onAuthStateChange((event,session)=>{
       const current=++version
-      if(!session){setUser(null);setGallery(false);setStatus('login');return}
+      if(!session){setUser(null);setProfile(null);setGallery(false);setStatus('login');if(event==='SIGNED_OUT'&&route!=='admin')location.hash='admin';return}
       // Query after the auth callback releases its session lock.
       setTimeout(async()=>{
         try{
           const {data:account,error}=await client.rpc('my_staff_access')
           const allowed=account?.role
           if(current===version){
-            const result=accessStatus(allowed,error)
+            const result=staffStatus(account,error)
             const approved=result==='approved'
             setProfile(account)
             if(allowed!=='owner')setGallery(false)
@@ -298,7 +300,7 @@ export default function ProductAdmin({route}){
       const {data:account,error}=await client.rpc('my_staff_access')
       const next=account?.role
       if(current!==version)return
-      const result=accessStatus(next,error)
+      const result=staffStatus(account,error)
       if(result!=='approved')setStatus(result)
       else {setUser(session.session.user);setStatus('approved');setProfile(account);if(next!=='owner')setGallery(false)}
     }
@@ -310,20 +312,26 @@ export default function ProductAdmin({route}){
     event.preventDefault()
     const form=new FormData(event.currentTarget)
     setError('')
+    if(signingIn)return
+    setSigningIn(true)
     const email=form.get('email').trim()
     try{checked(await client.auth.signInWithPassword({email,password:form.get('password')}))}
-    catch{setError('Sign-in failed. Check your account and try again.')}
+    catch(error){setError(error?.status===429?'Too many attempts. Wait before trying again.':'Sign-in failed. Check your account and try again.')}
+    finally{setSigningIn(false)}
   }
   async function logout(){
     setStatus('checking')
     const {error}=await client.auth.signOut({scope:'local'})
     if(error){setStatus('denied');setError('Unable to sign out. Try again or close this tab.')}
+    else setError('')
   }
   return <main className="admin wrap narrow">
     <div className="row"><a href="#shop">← Shop</a>
-      {['approved','denied','missing','unavailable'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
+      {['approved','denied','missing','unavailable','challenge','expired'].includes(status)&&<button onClick={logout}>Sign out</button>}</div>
     {!client?<p>Admin sign-in is unavailable. Check your store settings.</p>:
       status==='checking'?<p>Checking access…</p>:
+      status==='challenge'?<Challenge/>:
+      status==='expired'?<p role="alert">Session ended. Sign out here and sign in again.</p>:
       status==='missing'?<p role="alert">Sign-in succeeded, but this database has no staff roles installed. The Owner must complete the staff migration first.</p>:
       status==='unavailable'?<p role="alert">Unable to check staff permissions. Check your connection and retry.</p>:
       status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
@@ -331,6 +339,7 @@ export default function ProductAdmin({route}){
         {!permitted?<section><h2>Access denied</h2><p>Your role cannot open this section.</p><a href="#admin">Back to dashboard</a></section>:
         route==='admin/staff'?<Staff/>:route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders key={role} owner={owner} reference={reference} back={()=>{location.hash="admin"}}/>:owner&&gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
           <AdminWelcome key={user.id} user={user} profile={profile} onSave={setProfile}/>
+          <AccountSecurity key={'security-'+user.id} user={user}/>
           {permissions.includes('diagnostics')&&<Maintenance/>}
           {orderAdmin&&permissions.includes('orders')&&<button className="galleryLink" onClick={()=>{location.hash="admin/orders"}}>Orders & delivery <ChevronRight size={18}/></button>}
           {owner&&<>
@@ -349,8 +358,8 @@ export default function ProductAdmin({route}){
       <form onSubmit={login}>
         <h2>Staff sign in</h2>
         <label>Email<input name="email" autoComplete="username" type="email" required/></label>
-        <label>Password<input name="password" autoComplete="current-password" type="password" required/></label>
-        <button className="button">Sign in</button>
+        <PasswordField label="Password" current/>
+        <button className="button" disabled={signingIn}>{signingIn?'Signing in…':'Sign in'}</button>
       </form>}
     {error&&<p role="alert">{error}</p>}
   </main>

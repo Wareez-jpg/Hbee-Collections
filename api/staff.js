@@ -103,9 +103,14 @@ export default async function handler(req,res){
       const {data,error}=await service.auth.getUser(token)
       return !error&&data.user?.id
     },
-    async role(actor){
-      const {data,error}=await service.from('product_admins').select('staff_role').eq('user_id',actor).eq('status','active').single()
-      return !error&&data?.staff_role
+    async role(){
+      // Keep the caller's signed session and MFA assurance level for the database gate.
+      const response=await fetch(new URL('/rest/v1/rpc/my_staff_role',url),{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),
+        headers:{apikey:process.env.VITE_SUPABASE_PUBLISHABLE_KEY,authorization:req.headers.authorization,
+          'Content-Type':'application/json'},body:'{}'
+      })
+      return response.ok?await response.json():null
     },
     async invite(email,redirectTo){
       const brand=await readBrand(url,key)

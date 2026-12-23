@@ -7,9 +7,17 @@ export function previewAllowed(environment,branch,url){
 
 // Extra protection against accidental writes in the preview UI. RLS remains authoritative.
 export function diagnosticRequest(method,path){
+  if(method==='POST'&&/^\/auth\/v1\/factors\/[a-f0-9-]{36}\/(challenge|verify)$/i.test(path))return true
   return ['GET','HEAD'].includes(method)||method==='POST'&&[
+    '/rest/v1/rpc/my_staff_sessions',
     '/auth/v1/token','/auth/v1/logout','/rest/v1/rpc/my_staff_role','/rest/v1/rpc/my_staff_access','/rest/v1/rpc/staff_can'
   ].includes(path)
+}
+
+export function staffStatus(account,error){
+  if(!error&&account?.challenge===true)return 'challenge'
+  if(!error&&account?.expired===true)return 'expired'
+  return accessStatus(account?.role,error)
 }
 
 export function adminAccess(role,route,orderAdmin,permissions=[]){

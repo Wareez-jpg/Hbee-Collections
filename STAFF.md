@@ -30,6 +30,16 @@ In Supabase Authentication, open Emails and edit the Invite user template. Use t
 
 For access notices, set RESEND_API_KEY and HBEE_STAFF_FROM in Vercel Production. Use a plain address on a verified Resend domain. HBEE_RECEIPT_FROM is the fallback. Keep these values server-only. Each revocation and each active staff member losing permissions generates a private queued notice, including shared role edits. The server attempts delivery after the change commits. Resend acceptance clears the queued address. The Owner can retry after two minutes and the existing daily low-stock cron also retries. Each run processes up to 20 notices. The worker discards notices older than seven days on its next configured run. Restoring an account clears its pending notices. Provider acceptance does not establish inbox delivery.
 
+## Stage 7A account security
+
+Apply 20261225000100_session_security.sql once in Supabase before publishing this dashboard. Check that TOTP enrollment and verification are enabled in Supabase Auth and that VITE_SUPABASE_PUBLISHABLE_KEY is configured on Vercel. Apply the migration and release together. Older clients cannot display a two-factor challenge. Do not enroll the sole Owner until a second staff login has tested the entire flow and recovery arrangements are in place.
+
+Every active staff member can open Account security. Enrollment is optional. Scan the QR code with an authenticator, enter its six-digit code and add a separate backup authenticator. Never share the QR code or manual setup key. Verify a fresh sign-in in a second browser before closing the first. Losing all authenticators requires help from a trusted Supabase project administrator. The app has no email or support bypass. Removing the last factor disables two-factor authentication.
+
+The database checks the current Auth session and requires AAL2 for accounts with verified factors. The staff API reads the caller's role with the original bearer token. Do not replace that step with a service-key membership lookup. Sessions show their creation times without exposing tokens or other staff records. This is a current session list, not historical login activity. Signing out invalidates staff access once Auth removes the session. Previously downloaded content may still be visible until refresh.
+
+Run npm test and npm run build. The SQL tests use fictional sessions. The connected preview can verify authenticator codes but cannot enroll or remove devices. Confirm with a test account on the deployed build that password-only requests cannot access staff operations, both backup authenticators work, and signing out other sessions removes their access on the next request. Leave production verification open until this is completed.
+
 ## Developer diagnostics and account cutover
 
 The local diagnostics mode and the staff branch preview use the actual Supabase project. Each active role can open its own dashboard. Business changes and staff administration are disabled here. Auth requests and business reads use the public client key and the signed-in session. Database policies still determine access outside the app. Never use a real login on an untrusted branch or an old preview.

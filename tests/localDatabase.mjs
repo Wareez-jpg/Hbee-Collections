@@ -50,6 +50,18 @@ export async function openDatabase(directory){
         insert into product_admins(user_id) values('00000000-0000-4000-8000-000000000003');
       `))
     }
+    if(file.endsWith('_session_security.sql'))await once('session fixture',tx=>tx.exec(`
+      create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,
+        created_at timestamptz default now(),not_after timestamptz);
+      create table auth.mfa_factors(user_id uuid references auth.users on delete cascade,status text);
+      create function auth.jwt() returns jsonb language sql stable as $$
+        select jsonb_build_object('session_id',coalesce(nullif(current_setting('request.test_sid',true),''),auth.uid()::text),
+          'aal',coalesce(nullif(current_setting('request.test_aal',true),''),'aal1')) $$;
+      insert into auth.sessions(id,user_id) select id,id from auth.users;
+      create function auth.mock_login() returns trigger language plpgsql as $$
+        begin insert into auth.sessions(id,user_id) values(new.id,new.id); return new; end $$;
+      create trigger mock_login after insert on auth.users for each row execute function auth.mock_login();
+    `))
     await once(file,async tx=>{
       // The ledger and SQL must commit together. Remove only the outer transaction.
       let sql=readFileSync(new URL(file,migrations),'utf8')

@@ -1,3 +1,4 @@
+import {PasswordField} from './AccountSecurity'
 import {staffCallback} from './invite'
 import React,{useEffect,useState} from 'react'
 import {client,checked,staffSandbox} from './productStore'
@@ -200,8 +201,8 @@ export function AcceptInvite({tokens}){
     {!tokens?<p>This link is incomplete, expired or already used. Ask the Owner for a fresh invitation and open the newest email.</p>:
     <form onSubmit={submit}>
       {recipient&&<p>Continue only if {recipient.email} is your email address.</p>}
-      <label>New password<input type="password" name="password" autoComplete="new-password" required minLength={12}/></label>
-      <label>Repeat password<input type="password" name="confirm" autoComplete="new-password" required minLength={12}/></label>
+      <PasswordField label="New password"/>
+      <PasswordField label="Repeat password" name="confirm"/>
       <button disabled={busy||!!tokens.access_token&&!recipient} className="button">Set password and sign in</button>
       <p role="alert">{error}</p>
     </form>}

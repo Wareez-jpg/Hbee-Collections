@@ -89,3 +89,20 @@
 
 .revokedStaff{margin:20px 0}
 .revokedStaff .danger{margin-top:16px;min-height:44px}
+
+.admin .passwordField{position:relative;margin:16px 0}
+.admin .passwordField label{margin:0 0 6px}
+.admin .passwordField input{padding-right:52px}
+.passwordField button{position:absolute;bottom:0;right:0;display:grid;place-items:center;width:48px;height:48px;color:inherit}
+.accountSecurity{border-block:1px solid var(--line);margin:14px 0}
+.accountSecurity summary{min-height:48px;cursor:pointer}
+.accountSecurity>summary,.securityFactor{display:flex;align-items:center;gap:10px;min-height:52px}
+.accountSecurity>summary:after{content:'+';margin-left:auto;font-size:22px}
+.accountSecurity[open]>summary:after{content:'−'}
+.securityBody{overflow-wrap:anywhere;font-size:15px;line-height:1.5}
+.securityBody section{border-top:1px solid var(--line);padding:16px 0}
+.securityBody h3{margin:0}
+.securityBody button{display:block;min-height:44px;margin:6px 0}
+.securityFactor{justify-content:space-between}
+.admin .enroll img{width:min(100%,236px);height:auto;display:block;margin:12px auto;background:white;padding:12px}
+.enroll code{display:block;user-select:all;margin-bottom:12px}
