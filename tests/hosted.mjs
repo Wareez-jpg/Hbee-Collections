@@ -3,7 +3,7 @@ import {sendUnpaidReceipt} from '../server/unpaidReceipt.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {admin,asUser,db,other} from './fixture.mjs'
-import {validateInput} from '../api/checkout.js'
+import checkout,{validateInput} from '../api/checkout.js'
 import {ownerMessage} from '../server/ownerEmail.mjs'
 const [product]=await asUser(admin,"insert into products(name,category,stock,price,photo_path,published) values('Stud Earrings','Earrings',2,500,$1,true) returning id",[randomUUID()+'.jpg'])
 const order={attempt:randomUUID(),items:[{id:product.id,qty:2,price:500}],buyer:{
@@ -11,10 +11,10 @@ const order={attempt:randomUUID(),items:[{id:product.id,qty:2,price:500}],buyer:
 assert.deepEqual(validateInput(order),order)
 assert.equal(validateInput({...order,items:[...order.items,...order.items]}),null)
 await db.exec("insert into hbee_checkout.settings(digest) values(sha256(convert_to('fixture','UTF8')))")
-const submit=async(payload,header='fixture')=>db.transaction(async tx=>{
+const submit=async(payload,header='fixture',source='a'.repeat(64))=>db.transaction(async tx=>{
   await tx.query("select set_config('request.headers',$1,true)",[JSON.stringify({'x-hbee-checkout':header})])
   await tx.exec('set local role anon')
-  return (await tx.query('select preview_checkout($1) as result',[JSON.stringify({...payload,source:'a'.repeat(64)})])).rows[0].result
+  return (await tx.query('select preview_checkout($1) as result',[JSON.stringify({...payload,source})])).rows[0].result
 })
 await assert.rejects(submit(order,'wrong'),{code:'42501'})
 for(const patch of [{price:55},{qty:3}])await assert.rejects(submit({...order,items:[{...order.items[0],...patch}]}))
@@ -209,6 +209,58 @@ const removeLogo="delete from storage.objects where bucket_id='branding' and nam
 assert.equal((await asUser(admin,removeLogo,[logo])).length,0)
 await asUser(admin,"update business_settings set images='{}'")
 assert.equal((await asUser(admin,removeLogo,[logo])).length,1)
+for(const patch of [{name:'https://example.test'},{city:'---'},{region:'Test\nCity'},
+  {email:'a@b@example.test'},{phone:'080+12345678'},{address:'www.example.test'}]){
+  assert.equal(validateInput({...order,buyer:{...order.buyer,...patch}}),null)
+}
+const contact={...order.buyer,email:'Buyer@example.test',phone:'0801 234 5678',address:'12 Test Road\nFlat 4'}
+const repeat={...order,attempt:randomUUID(),buyer:contact}
+assert.deepEqual(validateInput(repeat),repeat)
+assert.equal(validateInput({...repeat,attempt:[repeat.attempt]}),null)
+assert.equal(validateInput({...repeat,discount:{code:{toString:null},amount:100}}),null)
+assert.equal(validateInput({...repeat,items:[{...order.items[0],id:[product.id]}]}),null)
+const fromNetwork=(n,payload)=>submit(payload,'fixture',n.toString(16).padStart(64,'0'))
+await asUser(admin,'update products set stock=10 where id=$1',[product.id])
+const initial=await fromNetwork(1,repeat)
+for(let n=2;n<=5;n++)await fromNetwork(n,{...repeat,attempt:randomUUID()})
+for(const buyer of [{...contact,email:'new@example.test',phone:'+234-801-234-5678'},
+  {...contact,email:'buyer@example.test',phone:'08012345679'}]){
+  await assert.rejects(fromNetwork(6,{...order,attempt:randomUUID(),buyer}),/Too many attempts/)
+}
+assert.equal((await fromNetwork(7,repeat)).reference,initial.reference)
+// Route the actual HTTP handler into the in-memory RPC. No external calls allowed.
+const originalFetch=globalThis.fetch
+const originalEnv=process.env
+let calls=0
+try{
+  process.env={VERCEL_ENV:'production',VITE_SUPABASE_URL:'https://lsenghkpzjboaxjemflu.supabase.co',
+    VITE_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_fixture',HBEE_CHECKOUT_SECRET:'fixture',
+    RESEND_API_KEY:'re_fixture',HBEE_ORDER_EMAIL:'owner@example.test'}
+  globalThis.fetch=async(url,options)=>{
+    calls++
+    assert.equal(url.pathname,'/rest/v1/rpc/preview_checkout')
+    const {payload}=JSON.parse(options.body)
+    const rpc=submit(payload,options.headers['x-hbee-checkout'],payload.source)
+    await assert.rejects(rpc,/Too many attempts/)
+    return {ok:false,json:async()=>({message:'Too many attempts'})}
+  }
+  const request=async(body,type='application/json; charset=utf-8')=>{
+    const response={setHeader(){},status(code){this.code=code;return this},json(data){return [this.code,data]}}
+    return checkout({method:'POST',body,headers:{host:'shop.example.test',origin:'https://shop.example.test','content-type':type}},response)
+  }
+  assert.deepEqual(await request(repeat,'application/jsonp'),[403,{error:'origin'}])
+  assert.deepEqual(await request({...repeat,buyer:{...contact,name:'https://example.test'}}),[400,{error:'details'}])
+  assert.equal(calls,0)
+  assert.deepEqual(await request({...repeat,attempt:randomUUID()}),[429,{error:'limit'}])
+  assert.equal(calls,1)
+}finally{
+  globalThis.fetch=originalFetch
+  process.env=originalEnv
+}
+await fromNetwork(8,{...order,attempt:randomUUID(),buyer:{...contact,email:'new@example.test',phone:'08012345679'}})
+await db.query("update orders set created_at=now()-interval '11 minutes' where id=$1",[initial.id])
+await fromNetwork(9,{...repeat,attempt:randomUUID()})
+console.log('PASS: cross-network contact limits, retry safety, expiry and independent buyers')
 await db.close()
 const branded=[]
 await notifyOrder(first,sandbox.to,{...sandbox,brand},'https://example.test',async(url,options)=>{

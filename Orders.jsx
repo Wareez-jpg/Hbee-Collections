@@ -1,3 +1,4 @@
+import {validDelivery,validPhone,validEmail} from './checkoutContact.js'
 import {practising} from './practice'
 import {PrintOrder} from './Reports.jsx'
 import Customers from './Customers'
@@ -42,8 +43,9 @@ function GuestPreview({items,subtotal,finish}){
   async function checkDetails(event){
     event.preventDefault()
     const fields=Object.fromEntries(Array.from(new FormData(event.currentTarget),([key,value])=>[key,value.trim()]))
-    if(!fields.name||!fields.city||!fields.region||fields.address.length<5)return fail('Check your name and delivery address.')
-    if(!/^[+0-9 ()-]+$/.test(fields.phone)||!/^\d{7,15}$/.test(fields.phone.replace(/\D/g,'')))return fail('Check your phone number.')
+    if(!validDelivery(fields))return fail('Check your name and delivery address. Leave out website links.')
+    if(!validPhone(fields.phone))return fail('Check your phone number.')
+    if(!validEmail(fields.email))return fail('Check your email address.')
     fail('')
     const coupon=code.trim().toUpperCase()
     apply(null)

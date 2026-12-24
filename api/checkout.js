@@ -1,3 +1,4 @@
+import {validDelivery,validPhone,validEmail} from '../checkoutContact.js'
 import {readBrand} from '../server/branding.mjs'
 import {createHmac,randomUUID} from 'node:crypto'
 import {notifyOrder} from '../server/notifyOrder.mjs'
@@ -7,19 +8,18 @@ const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 
 export function validateInput(input){
   const {attempt,buyer,items}=input||{}
-  if(!uuid.test(attempt)||!buyer||!Array.isArray(items)||!items.length||items.length>50)return null
+  if(typeof attempt!=='string'||!uuid.test(attempt)||!buyer||!Array.isArray(items)||!items.length||items.length>50)return null
   const contact={}
   for(const [field,max] of Object.entries({name:100,phone:25,email:254,address:400,city:39,region:39})){
     const value=buyer[field]
     if(typeof value!=='string'||!value.trim()||value.trim().length>max)return null
     contact[field]=value.trim()
   }
-  if(contact.address.length<5||!/^\S+@[^@\s]+\.[^@\s]+$/.test(contact.email)||
-    !/^[+0-9 ()-]+$/.test(contact.phone)||!/^\d{7,15}$/.test(contact.phone.replace(/\D/g,'')))return null
-  if(items.some(i=>!i||!uuid.test(i.id)||!Number.isInteger(i.qty)||i.qty<1||i.qty>99||
-    !Number.isFinite(i.price)||i.price<=0)||new Set(items.map(i=>i.id)).size!==items.length)return null
+  if(!validDelivery(contact)||!validEmail(contact.email)||!validPhone(contact.phone))return null
+  if(items.some(i=>typeof i?.id!=='string'||!uuid.test(i.id)||!Number.isInteger(i.qty)||i.qty<1||i.qty>99||
+    !Number.isFinite(i.price)||i.price<=0)||new Set(items.map(i=>i.id.toLowerCase())).size!==items.length)return null
   const discount=input.discount
-  if(discount!=null&&(!/^[A-Z0-9_-]{3,24}$/.test(discount.code)||typeof discount.code!=='string'||!Number.isFinite(discount.amount)||discount.amount<=0))return null
+  if(discount!=null&&(typeof discount.code!=='string'||!/^[A-Z0-9_-]{3,24}$/.test(discount.code)||!Number.isFinite(discount.amount)||discount.amount<=0))return null
   return {attempt,...(discount?{discount:{code:discount.code,amount:discount.amount}}:{}),buyer:contact,items:items.map(({id,qty,price})=>({id,qty,price}))}
 }
 
@@ -28,7 +28,7 @@ export default async function checkout(req,res){
   if(process.env.VERCEL_ENV==='preview'&&process.env.VERCEL_GIT_COMMIT_REF==='staff-permissions')return res.status(403).end()
   const reject=(status,error)=>res.status(status).json({error})
   if(!['GET','POST'].includes(req.method))return reject(405,'method')
-  if(req.method==='POST'&&(req.headers.origin!=='https://'+req.headers.host||!req.headers['content-type']?.startsWith('application/json')))
+  if(req.method==='POST'&&(req.headers.origin!=='https://'+req.headers.host||req.headers['content-type']?.split(';',1)[0].trim().toLowerCase()!=='application/json'))
     return reject(403,'origin')
   const {VITE_SUPABASE_URL:url,VITE_SUPABASE_PUBLISHABLE_KEY:apiKey,HBEE_CHECKOUT_SECRET:secret,
     RESEND_API_KEY:key,HBEE_ORDER_EMAIL:to,VERCEL_ENV}=process.env

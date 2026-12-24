@@ -4,6 +4,8 @@ On Vercel, unpaid preview orders are saved to Hbee-dev and alert the owner via R
 
 ## Local development
 
+See [Stage 7A checks and recovery](RECOVERY.md) for checkout limits, session tests and the backup plan.
+
 Run `npm run dev` for the [shop](http://127.0.0.1:5195/) and [admin](http://127.0.0.1:5195/#admin). On this branch the default uses disposable local test accounts and resets on restart. See STAFF.md for credentials. The legacy npm run dev:hbee-dev command still reads .env.local and can reach the shared catalogue.
 
 For isolated order testing, see [Stage 3](STAGE3.md).
