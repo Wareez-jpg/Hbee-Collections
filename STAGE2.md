@@ -1,5 +1,7 @@
 # Product admin on hbee-dev
 
+> Historical setup notes. Hbee-dev now contains live records. Do not run the original bootstrap or connected tests there. Use the [current setup](README.md) and [migration procedure](DEVELOPER_HANDOVER.md#sql-change-procedure).
+
 This branch is for product testing only. Keep the demo deployment on its current revision. Do not connect production environment variables. Keep test inventory private. Existing checkout remains separate and cannot process these products.
 
 ## Try the phone editor without a Supabase account

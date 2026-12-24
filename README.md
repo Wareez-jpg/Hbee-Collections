@@ -1,145 +1,69 @@
-# Stage 3
+# Hbee Collections
 
-On Vercel, unpaid preview orders are saved to Hbee-dev and alert the owner via Resend. See [hosted and local setup](STAGE3.md). No payments or shipping.
+Mobile-first jewellery shop and staff dashboard for a Nigerian business. The storefront supports gold and silver, guided search, an unpaid bag checkout and private tracking. Staff manage inventory, promotions, orders and access. **Live payments are disabled.** A hosted order can still save personal details and trigger email.
 
-## Local development
+## Quick start
 
-See [Stage 7A checks and recovery](RECOVERY.md) for checkout limits, session tests and the backup plan.
+Use Git, Node.js 24 and npm 11. Clone with an account that has repository access. No cloud account, SQL setup or environment file is needed for the demo.
 
-Run `npm run dev` for the [shop](http://127.0.0.1:5195/) and [admin](http://127.0.0.1:5195/#admin). On this branch the default uses disposable local test accounts and resets on restart. See STAFF.md for credentials. The legacy npm run dev:hbee-dev command still reads .env.local and can reach the shared catalogue.
-
-For isolated order testing, see [Stage 3](STAGE3.md).
-
-# Stage 2 development
-
-See [Product admin setup and tests](STAGE2.md) for the hbee-dev migrations, test account and local commands. The guide below covers the original preview when Supabase is disconnected.
-
-# Hbee Collections local preview
-
-Use Node 24. Run `npm ci` on a new computer, then `npm run dev:supabase` in this folder. Open http://127.0.0.1:5186/ or http://127.0.0.1:5186/phone.html for a 390 × 844 frame. Stop with Ctrl+C. The frame tests width only. Check Safari and the Instagram browser on a real phone before launch.
-
-## Editing the preview
-
-- In **catalogue.js**, copy a product entry and give it a unique short id without spaces. The first item in each category supplies its home tile. Changing a category also updates navigation. Restart the server after catalogue edits so both checkout and the browser see the same list.
-- Put approved individual photos in **public/**. Replace the tile field with an image field as below. The four demo photos share samples.png. Replace hero.png with a wide photo with space for lettering on the left, or change the two hero rules in style.css. Keep original photos and private records outside this folder.
-- In **style.css**, the first rule controls colours and headline type. The phone layout comes first. Larger screen rules begin at 700 and 900 pixels.
-- **main.jsx** contains the screens. Brand uses the scalable crest in public/hbee-wordmark.svg with the caption from shopSettings.js. The square PNG is the home screen image and hbee-icon.svg is the small tab icon. The hero section contains the headline. The footer holds support links. Contact details are set in shopSettings.js.
-- **server.js** checks the product IDs and quantities, counts units and issues test references. It stores retries in memory until restart. The bag, favourites and most recent test receipt stay in this browser. No customer details are needed.
-
-Example catalogue entry for an unpriced real piece
-
-```js
-{
-  id: 'owner-code',
-  category: 'Rings',
-  name: 'Replace with approved name',
-  image: '/approved-photo.jpg',
-  description: 'Replace with approved description',
-  demo: false
-}
+```sh
+git clone https://github.com/Wareez-jpg/Hbee-Collections.git
+cd Hbee-Collections
+git switch staff-permissions
+npm ci
+npm run dev:demo
 ```
 
-Keep demo false for every real item. In this preview those pieces display “Price on request” and cannot enter checkout. No price, weight, purity, size, stock or delivery terms are inferred from posts.
+Open the [shop](http://127.0.0.1:5186/) or [staff login](http://127.0.0.1:5186/#admin) in a fresh browser profile. The API listens on 127.0.0.1:5187. Use the exact host shown. The demo loads the migrations into in-memory PostgreSQL with simulated Auth and Storage. It includes a test necklace, delivery area and fictional order. Use fictional details and local images only. Invitations use `@example.test` addresses and the terminal. No outbound email or payments.
 
-## Design reference
+| Demo role | Local email | Disposable password |
+| --- | --- | --- |
+| Owner | owner@example.test | disposable-test |
+| Sales Manager | sales@example.test | sales-local-test |
+| Developer | developer@example.test | developer-local-test |
 
-The public @hbeecollections grid showed portrait close-ups on hands, necks and cream display stands. Short serif labels sit on white strips. The preview uses similar labels on category images and close crops. The greeting “Queens” appeared on a post. The full caption was behind sign-in. Highlight titles separate rings, pendants and bracelets into more specific groups. This small demo keeps broad categories until the range is confirmed. The supplied logo has been redrawn for the web. Its contact details are separate clickable links. The header and footer use the crest colours. Edit the palette and fonts at the top of style.css. All preview photography is generated.
+Check that the Owner sees Staff & Permissions, Sales can open orders and Developer sees system health. Sign out between accounts. Ctrl+C stops the demo. Restarting resets the database. Browser preferences and bag contents may persist until you clear site data. Never reuse these credentials elsewhere.
 
-## Verification and next stage
+## Commands and environments
 
-Run `npm run build` to check the React bundle. Use `npm run dev:practice` for fictional checkouts. With the server running, `node check.mjs` checks demo requests against the original sample catalogue. Update the hoops ID in that file when changing the demo.
+**Hbee-dev holds production data.** The name is historical. The connected preview uses the same project. Never use it as a disposable sandbox.
 
-Stage 2 needs owner sign-in, a private database, photo management, prices, variants, inventory, sold-out visibility, order history and independent payment and fulfilment states. Confirm selling country, currency, delivery areas and fees before choosing a hosted provider. Agree the provider before connecting its sandbox. Recalculate totals and validate stock on the server. Verify signed payment events and match order, currency and amount. Save the event ID and perform the paid transition and stock deduction once in a single database transaction. Test duplicate events, concurrent buyers and failed payments. Keep credentials outside source control and customer data outside the project. Public deployment and live payments require explicit approval.
+| Command | Purpose and side effects |
+| --- | --- |
+| `npm run dev:demo` | Recommended isolated setup above. |
+| `npm run dev:practice` | Persistent local order practice on 5186. Writes to sibling directory `../Hbee-local-data`. Aliases `stage3` and `tracking`. |
+| `npm run test:admin` | Starts the isolated product editor on 5202, not an automated test. |
+| `npm run dev` / `npm run dev:staff` | Connected diagnostics on 5195 / 5186. May authenticate real staff and read production records. Requires approved public configuration. |
+| `npm run dev:hbee-dev` | Connected editor on 5195. Can write real records. Requires explicit approval for live changes. |
+| `npm run dev:supabase` | Legacy server.js preview on 5186. Vite can load local environment files. |
+| `npm run email:check` | Checks private local mail settings. See [Stage 3](STAGE3.md). |
+| `npm run email:test` / `npm run stage3:email` | Can send real Resend mail. Only use with prior authorization. |
 
-## Find your jewellery
+Run one server per port. Use [the environment template](.env.example) as a reference. For approved connected development put only the required public settings in ignored `.env.local`. Keep server credentials in the appropriate secret manager.
 
-Edit quickOptions in shopSettings.js to change the button labels. Keep the intent values for their matching rules. The approved phone field supplies both WhatsApp and telephone links in the assistant and footer. Edit the Instagram profile here too. The store defaults to NGN.
+## Tests and build
 
-In catalogue.js, add approved styles (simple, bold, elegant), for (gift, everyday, occasion) and a short reason to each piece. Use a numeric price in major currency units and a positive integer stock for real recommendations. The preview lets customers explore labelled demos without inventory. Unknown prices never pass a budget. Setting a price does not enable live checkout.
+Stop the demo first to free its ports. Run from the repository root.
 
-finder.js handles matching and budget comparisons locally. It recognises common phrases and a single numeric maximum. Unsupported details should go to Hbee. Finder.jsx handles the dialog and editable draft, finder.css controls its appearance and main.jsx supplies the shared cards. Run node finder.test.js for checks using temporary test values. No AI key or chat database is needed.
+```sh
+npm test
+npm run test:demo
+npm run test:recovery
+npm run build
+```
 
-## Stage 6A — Business settings and silver
+The suite covers catalogue, business settings, orders, tracking, email mocks, role policies and sessions. The demo test starts and stops its own servers. The recovery test restores a synthetic snapshot. Vite outputs `dist/` and bundles OCR assets. Building does not deploy. Browser and real-device acceptance checks remain separate.
 
-Use the approved admin dashboard → Business settings (#admin/settings). The public
-shop reads the name, tagline, about text, telephone, WhatsApp, Instagram, public
-email, opening hours and location. Keep private details out of this form. The
-dashboard threshold controls low-stock displays only. The practice email worker
-keeps its separate test threshold. Order email routing and payments are unchanged.
+React and Vite power the UI. Supabase JS handles hosted access. Lucide supplies icons, Tesseract and English trained data support photo text recognition, and PGlite runs local PostgreSQL. See [package.json](package.json) for scripts and [package-lock.json](package-lock.json) for pinned dependencies.
 
-For isolated testing run node tests/local.mjs --orders --sample --ephemeral.
-Use the practice credentials in STAGE3.md. Changes in this mode last until exit.
+## Release process
 
-For hosted rollout, apply supabase/migrations/20261220000100_business_settings.sql
-once after the existing migrations, before deploying the updated app. It seeds
-the existing contact details and a gold and silver tagline, and extends the
-product category constraint without reassigning any products. Until then the
-storefront uses defaults and the settings editor cannot save. Verify the admin
-save and signed-out contact links on a preview. Check #shop/silver and the
-product and bulk editors. Silver has no gold karat field or assumed fineness.
+The active development branch is `staff-permissions`. The production branch is **`stage2/product-admin`**. The names do not indicate feature completeness. Check the remote branches before starting. Pushing either branch triggers Vercel. Obtain approval before pushing, migrating hosted data or releasing. Review pending SQL and backups, run the checks above, then follow the [release procedure](DEVELOPER_HANDOVER.md#release-and-rollback). Never promote the diagnostics preview as production.
 
-## Homepage merchandising and product removal
+## Guides
 
-Apply supabase/migrations/20261220000200_home_displays.sql after Stage 6A before deploying.
-In Admin → Featured products, new arrivals & banners, choose and reorder up to
-12 available pieces. New arrivals defaults to four pieces and skips duplicates.
-Existing published items use their creation date when publication dates are unavailable.
-New publications use the first publication time. Restocking does not reset it.
-
-Add up to six banners, choose Shop all or a collection, enable each one and
-save the homepage. Optional times use Africa/Lagos. The shop refreshes promotions
-on focus and once a minute. Banners advertise offers without changing prices.
-
-## Stage 6B — Trash, sales exports and printing
-
-Apply supabase/migrations/20261220000300_trash.sql before releasing this version.
-This retires the old permanent delete function. Reload older admin tabs.
-Products → Trash keeps photos, stock and the product code for 720 hours.
-Restore returns an item to drafts. Review and publish it again as needed.
-Items with order history can be archived indefinitely. Trashing a featured
-piece removes it from the homepage selection.
-
-Production cleanup requires CRON_SECRET (a random server secret) and
-SUPABASE_SERVICE_ROLE_KEY for the same project as VITE_SUPABASE_URL, set only
-in Vercel production server settings. Never give either secret a VITE_ prefix.
-The Vercel cron in vercel.json runs daily at 00:15 UTC. Verify the production
-job returns 200 in the logs. The recovery window ends at 30 days regardless
-of cron delays. The next run removes expired rows and processes up to 500
-queued photos. Failed storage requests remain queued for retry. Without the
-job or its credentials, expired products and photos remain stored.
-The practice server cleans its isolated database on startup and hourly.
-
-Orders & delivery → Overview exports CSV reports using inclusive local dates.
-Completed sales are paid, delivered orders. Test orders have a separate report.
-Open an order to print or save as PDF using the browser print dialog.
-Test orders produce pro forma invoices and unpaid acknowledgements only.
-
-The regular Add product and Edit product forms accept multiple photos at once,
-up to 20 total per piece. Make cover selects the storefront image. Remove stages
-a photo for removal. Save or publish to apply the gallery changes.
-
-## Stage 6C — Discount codes, customer follow-ups and low stock
-
-Apply supabase/migrations/20261221000100_stage6c.sql after the Trash migration
-before deploying. No discount is created by the migration. Payments stay off.
-
-- Admin → Discount codes creates or edits one percentage offer per code.
-  Choose a minimum merchandise value in NGN, an optional inclusive final day
-  in Nigeria and enabled or paused status. Customers enter one code before
-  order review. The hosted unpaid checkout verifies the discount on the server
-  against current product prices. Retrying a saved order keeps its original
-  discount. The separate reservation practice simulator still uses full prices.
-- Orders & delivery → Customers groups orders by email, separates test records
-  and allows approved administrators to mark or clear shared follow-ups.
-- Business settings → Low-stock email defaults to Off. The production cron
-  /api/low-stock is scheduled for 07:00 UTC (08:00 WAT). It uses the existing
-  server-only cron and Supabase credentials, RESEND_API_KEY and HBEE_ORDER_EMAIL.
-  The public contact address never receives alerts through this setting.
-  While testing, keep the recipient at the Resend test inbox. After enabling,
-  verify the first summary in that inbox. The digest handles up to 100 pending
-  pieces per day, retries temporary errors, and suppresses repeats until a piece
-  leaves and re-enters the low-stock range. Unpublished items are excluded.
-
-## Staff access
-
-See [Staff & Permissions](STAFF.md) for local test logins, role boundaries and the production setup procedure.
+- [Developer handover](DEVELOPER_HANDOVER.md) covers architecture, permissions, environments, ownership and remaining work.
+- [Operations](OPERATIONS.md) covers catalogue, reports, discounts and jobs. [Staff](STAFF.md) covers access and invitations.
+- [Recovery](RECOVERY.md) covers backups, checkout limits and device tests.
+- [Contributing](CONTRIBUTING.md) defines change requirements. [Changelog](CHANGELOG.md) records milestones.
+- [Stage 2](STAGE2.md), [Stage 3](STAGE3.md) and [hosted tracking](HOSTED-TRACKING.md) preserve historical procedures. Check current guidance before using them.

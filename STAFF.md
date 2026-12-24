@@ -1,6 +1,6 @@
 # Staff & Permissions
 
-The staff migration is separate from Stage 6C and branding.
+For disposable logins use the [demo accounts](README.md#quick-start). Hbee-dev is live. The staff, role, revocation and session migrations below have already been applied there. Treat rollout instructions as historical context. Never rerun bootstrap SQL on the existing project.
 
 ## Access
 

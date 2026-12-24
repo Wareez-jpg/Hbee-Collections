@@ -16,6 +16,8 @@ import {openDatabase,admin} from './localDatabase.mjs'
 import {seedLocal} from './seedLocal.mjs'
 const sessions=new Map()
 const retryAfter=checkoutLimit()
+const ephemeral=process.argv.includes('--ephemeral')
+if(ephemeral && process.argv.includes('--owner-email'))throw Error('Disposable demos cannot send email.')
 const orders=process.argv.includes('--orders')
 const mail=orders&&process.argv.includes('--owner-email')?loadMailSettings():null
 const sample=orders && process.argv.includes('--sample')
@@ -31,7 +33,7 @@ server.on('request',(req,res)=>{
 })
 server.listen(port+1,'127.0.0.1')
 await once(server,'listening')
-const directory=orders && !mail && !process.argv.includes('--ephemeral') ? fileURLToPath(new URL('../../Hbee-local-data',import.meta.url)) : undefined
+const directory=orders && !mail && !ephemeral ? fileURLToPath(new URL('../../Hbee-local-data',import.meta.url)) : undefined
 const store=await openDatabase(directory)
 const {db,asUser}=store
 // The isolated fixture stores image bytes in PostgreSQL, unlike hosted Storage.
@@ -53,7 +55,7 @@ const [{greeting}]=(await db.query('select greeting from auth.users where id=$1'
 const owner={id:admin,email:'owner@example.test',role:'authenticated',aud:'authenticated',app_metadata:{},user_metadata:{hbee_name:greeting}}
 const invitations=new Map()
 const accounts=[{user:owner,password:'disposable-test'}]
-if(process.argv.includes('--ephemeral')){
+if(ephemeral){
   for(const role of ['sales','developer']){
     const id=randomUUID(),email=role+'@example.test'
     await db.query('insert into auth.users(id,email,email_confirmed_at) values($1,$2,now())',[id,email])
@@ -101,7 +103,7 @@ async function handle(req,res){
         role:async actor=>(await asUser(actor,'select my_staff_role() as role'))[0].role,
         async invite(email,redirect){
           // Local-only disposable inbox. No external email or real addresses.
-          if(!process.argv.includes('--ephemeral')||!email.endsWith('@example.test'))return null
+          if(!ephemeral||!email.endsWith('@example.test'))return null
           const id=randomUUID(),code=randomUUID()
           await db.query('insert into auth.users(id,email,invited_at) values($1,$2,now())',[id,email])
           invitations.set(code,{id,email,expires:Date.now()+600000})
@@ -146,7 +148,7 @@ async function handle(req,res){
     if(path==='/auth/v1/user' && uid){
       if(method==='PUT'){
         const {password,data}=JSON.parse(body)
-        if(password&&password.length>=12&&process.argv.includes('--ephemeral')&&(await query('select pending_staff_invite() ok'))[0].ok){
+        if(password&&password.length>=12&&ephemeral&&(await query('select pending_staff_invite() ok'))[0].ok){
           await db.query("update auth.users set encrypted_password='fixture' where id=$1",[uid])
           accounts.push({user,password})
           return send(user)
@@ -338,6 +340,7 @@ process.once('SIGINT',shutdown)
 process.once('SIGTERM',shutdown)
 console.log('Shop   '+origin+'/')
 console.log('Admin  '+origin+'/#admin')
+if(ephemeral)console.log('Disposable local demo. Use only the fictional accounts in README.md. Restart to reset.')
 if(directory) console.log('Local test data only. Saved in ../Hbee-local-data. No mail or payments. See STAGE3.md for sign-in.')
 
 if(sample){

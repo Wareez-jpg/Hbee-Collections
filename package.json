@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "dev:demo": "node tests/local.mjs --orders --sample --ephemeral",
+    "test:demo": "node tests/demo.mjs",
     "test:recovery": "node tests/recovery.mjs",
     "dev": "vite --host 127.0.0.1 --port 5195 --strictPort --mode diagnostics",
     "dev:hbee-dev": "vite --host 127.0.0.1 --port 5195 --strictPort",

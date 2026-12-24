@@ -1,5 +1,7 @@
 # Test order tracking in Hbee-dev
 
+> Historical rollout. Hbee-dev is the live database. Do not use this guide as an onboarding test. Follow the [disposable demo](README.md#quick-start) instead. Hosted changes require separate approval.
+
 Keep the site on unpaid checkout. No payment, stock deduction, courier booking or actual dispatch occurs. The code is local until you publish it.
 
 ## 1. Check the database before making changes

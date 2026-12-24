@@ -1,5 +1,7 @@
 # Hosted unpaid checkout
 
+> Historical rollout and local practice notes. The current preview uses real Auth and restricts business writes. Hbee-dev is production. Follow the [README](README.md) for isolated setup and [handover](DEVELOPER_HANDOVER.md) for current delivery rules. Never replay old migrations.
+
 Vercel Preview (stage3/orders) and Production use Hbee-dev. Keep Vercel authentication enabled. Use fictional buyer details. No payments, reservations, customer mail or shipping. The owner receives a Resend alert linked to /#admin/orders/<reference>. Sign in with an approved Supabase account and refresh Orders to see new records.
 
 Server-only Vercel secrets are HBEE_CHECKOUT_SECRET, RESEND_API_KEY and HBEE_ORDER_EMAIL. Never prefix these with VITE_. Only VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY are browser settings. Apply the orders, owner_alerts and preview_checkout migrations in order after product setup. Provision the SHA-256 digest of the random server secret in hbee_checkout.settings separately. GET /api/checkout checks configuration and rejects an empty bag internally without sending mail. This does not verify inbox delivery.
