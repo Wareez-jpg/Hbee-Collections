@@ -3,12 +3,14 @@ import {canAddToBag as eligible} from './storefront'
 import {practising,switchPractice} from './practice'
 import Tracking from './Tracking'
 import ShopMenu from './ShopMenu'
+import PhotoSearch from './PhotoSearch'
+import {PageLinks,StorePage,useStorePages} from './StorePages'
 import {HomeDisplay} from './HomeDisplay'
 import Hero from './Hero'
 import {collections,section,shopLink,groupFor} from './collections'
 import React, {useState, useEffect} from 'react'
 import {createRoot} from 'react-dom/client'
-import {ShoppingBag, ArrowRight, ArrowLeft, Search, Heart, Menu, X, Plus, Minus, Moon, Sun} from 'lucide-react'
+import {ShoppingBag, ArrowRight, ArrowLeft, Search, Heart, Menu, X, Plus, Minus, Moon, Sun,Camera,Ruler,MessageCircle} from 'lucide-react'
 import {Checkout,money} from './Orders'
 import './style.css'
 import ProductAdmin from './ProductAdmin'
@@ -31,7 +33,7 @@ function ProductPhotos({piece}){
 function Photo({product:p}) {
   const photo=usePhoto(p.photo_path)
   if(photo?.error)return <div className="photo unavailable" aria-label="Photo unavailable"/>
-  return photo?.src ? <img className="photo" src={photo.src} alt={p.name}/> :
+  return photo?.src ? <img className="photo" data-cover={p.photo_path} src={photo.src} alt={p.name}/> :
     <div className="photo pending" aria-hidden="true"/>
 }
 
@@ -80,6 +82,7 @@ function App(){
   const {instagram,handle,whatsapp,phone,call,email,hours,locationText,name,description}=useBusiness()
   const [route,go] = useState(location.hash.slice(1))
   const [page,id] = route.split('/')
+  const info=useStorePages(route)
   const {products,loading,error:catalogueError}=useCatalogue([],route)
   const categories=[...new Set(products.map(p=>p.category))]
   const findProduct=key=>products.find(p=>p.id===key)
@@ -147,6 +150,7 @@ function App(){
     <Tracking key={route} token={route.slice(6)}/></>
   if(page==='admin')return <><header style={{justifyContent:'center'}}><Brand/><ThemeSwitch/></header><ProductAdmin route={route}/></>
   function content(){
+    if(page==='info')return <StorePage key={id} slug={id} state={info}/>
     if(page==='receipt'&&preview&&preview.reference===id)return <section className="wrap narrow">
       <h2>{preview.saved?'Order received':'Checkout preview complete'}</h2>
       <p className="checkoutNotice">{preview.saved?'Thank you. '+name+' has received your order. Save your reference below. No payment was taken, no stock was reserved and nothing will be shipped.':'No payment was taken. This summary is only in this tab. Nothing was sent to '+name+'.'}</p>
@@ -160,7 +164,7 @@ function App(){
       </>}
       <a className="button secondary" href="#shop">Continue shopping</a>
     </section>
-    if(loading)return null
+    if(loading)return <p className="wrap" role="status">Loading the collection…</p>
     if(catalogueError)return <p className="wrap" role="alert">We couldn’t load the collection. Please try again.</p>
     if(!page) return <>
       {categories.length>0 && <section className="wrap">
@@ -173,7 +177,7 @@ function App(){
     if(page==='saved') return <section className="wrap"><h2>Saved pieces</h2>
       {saved.some(findProduct)?cards(products.filter(p=>saved.includes(p.id))):<><p>Tap a heart in the shop to save a piece here.</p><a className="button" href="#shop">Explore the shop</a></>}</section>
     if(page==='shop'||page==='search'){
-      const {group,category,matches}=section(route)
+      const {group,category,matches}=section(page==='search'?'search':route)
       if(practising&&!products.length)return <section className="wrap">
         <h2>Practice piece unavailable</h2>
         <p>Exit practice, open Test necklace in Products, then restock and publish it to try another checkout.</p>
@@ -186,11 +190,11 @@ function App(){
       </section>
       const list=products.filter(p=>matches(p) &&
         [p.name,p.category,p.description,groupFor(p.collection)?.title].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-      return <section className="wrap" key={route}>
-        {group && category && <small>{group.title}</small>}<h2>{category||group?.title||'Shop All'}</h2>
-        <label className="search"><Search/><input type="search" placeholder="Search jewellery" aria-label="Search jewellery" autoFocus={page==='search'} value={query} onChange={e=>search(e.target.value)}/></label>
-        <div className="filters">{['',...(group?.categories||categories)].map(c=><a className={(category||'')===c?'selected':''} key={c} href={c?shopLink(c,group):group?'#shop/'+group.id:'#shop'}>{c||'All'}</a>)}</div>
-        {list.length?cards(list):<><p>{query?'No pieces match your search.':'No pieces are available here right now.'}</p><a className="inline" href="#shop" onClick={()=>search('')}>Explore all collections →</a></>}
+      return <section className="wrap shopBrowse">
+        {group && category && <small>{group.title}</small>}<h2>{category||group?.title||(page==='search'?'Search the collection':'Shop all')}</h2>
+        <PhotoSearch pieces={list} cards={cards} query={query} search={search} focus={route==='search'}>
+          <div className="filters">{['',...(group?.categories||categories)].map(c=><a className={(category||'')===c?'selected':''} aria-current={(category||'')===c?'page':undefined} key={c} href={c?shopLink(c,group):group?'#shop/'+group.id:'#shop'}>{c||'All'}</a>)}</div>
+        </PhotoSearch>
       </section>
     }
     const p = findProduct(id)
@@ -202,6 +206,7 @@ function App(){
         {p.length_value&&p.length_unit&&<small>Length · {p.length_value} {p.length_unit}</small>}
         <small>{p.collection && groupFor(p.collection)?.title+' · '}{p.category}</small><h2>{p.name}</h2>
         {p.purity&&<p>Gold purity · {p.purity}</p>}{p.description&&<p>{p.description}</p>}<p className="piecePrice">{priceLabel(p)}</p>
+        <div className="productGuides">{['size','care'].map(key=>info.pages[key]&&<a key={key} href={'#info/'+key}>{info.pages[key].title}</a>)}</div>
         <div className="actions">{eligible(p)?<button className="button" disabled={cart[id]>=Math.min(99,p.stock)} onClick={()=>{change(id,(cart[id]||0)+1);location.hash='bag'}}>
         {cart[id]>=Math.min(99,p.stock)?'Stock limit reached':'Add to bag'} <ShoppingBag size={19}/></button>:<a className="button" href={whatsapp?whatsapp+'?text='+encodeURIComponent('Hi '+name+'! Could you tell me more about '+p.name+'?'):instagram} target="_blank" rel="noreferrer">Ask about this piece</a>}{favourite(p)}</div>
       </div></div></section>
@@ -245,7 +250,17 @@ function App(){
       </div>
     </header>
     {page!=='checkout'&&<Finder products={products} route={route} product={page==='product'?findProduct(id):null} cards={cards}/>}
-    <main className={!page?"home":undefined}>{!page&&<HomeDisplay cards={cards} products={products}><Hero hasProducts={products.length>0}/></HomeDisplay>}{content()}</main>
+    <main className={!page?"home":undefined}>
+      {!page&&<HomeDisplay cards={cards} products={products}>
+        <Hero hasProducts={products.length>0}/>
+        {products.length>0&&<div className="discoveryLinks">
+          <a href="#search/photo"><Camera/>Search by photo</a>
+          {info.pages.size&&<a href="#info/size"><Ruler/>{info.pages.size.title}</a>}
+          {info.pages.contact&&<a href="#info/contact"><MessageCircle/>{info.pages.contact.title}</a>}
+        </div>}
+      </HomeDisplay>}
+      {content()}
+    </main>
     <footer>
       <Brand/>
       <div className="businessInfo">
@@ -260,6 +275,7 @@ function App(){
         {whatsapp&&<a href={whatsapp} target="_blank" rel="noreferrer">WhatsApp ↗</a>}
         {phone&&<a href={call}>Call {phone}</a>}
       </div>
+      <PageLinks pages={info.pages}/>
     </footer>
   </>
 }

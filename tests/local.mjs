@@ -92,7 +92,7 @@ async function handle(req,res){
   let size=0
   for await(const part of req){
     size+=part.length
-    if(size>(path.startsWith('/storage/')?6_000_000:32000)){res.statusCode=413;return send({})}
+    if(size>(path.startsWith('/storage/')?6_000_000:path==='/rest/v1/rpc/edit_content'?96000:32000)){res.statusCode=413;return send({})}
     chunks.push(part)
   }
   const body=Buffer.concat(chunks)
@@ -114,6 +114,14 @@ async function handle(req,res){
       })
       res.statusCode=result.status
       return send(result.body)
+    }
+    if(path==='/rest/v1/content_pages'&&method==='GET')return send(await query('select * from content_pages'))
+    if(path==='/rest/v1/rpc/store_pages'&&method==='POST')
+      return send((await query('select store_pages() pages'))[0].pages)
+    if(path==='/rest/v1/rpc/edit_content'&&method==='POST'){
+      const {page_slug,expected,operation,document}=JSON.parse(body)
+      return send((await query('select edit_content($1,$2,$3,$4) page',
+        [page_slug,expected,operation,JSON.stringify(document)]))[0].page)
     }
     if(path==='/rest/v1/rpc/my_staff_sessions')return send(await query('select * from my_staff_sessions()'))
     if(path==='/rest/v1/rpc/my_staff_access')return send((await query('select my_staff_access() as profile'))[0].profile)

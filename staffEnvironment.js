@@ -28,7 +28,7 @@ export function adminAccess(role,route,orderAdmin,permissions=[]){
   if(!['owner','sales','developer'].includes(role))return false
   if(route==='admin')return true
   if(orderAdmin&&(route==='admin/orders'||route.startsWith('admin/orders/')))return role==='owner'||role==='sales'
-  return role==='owner'&&['admin/staff','admin/settings','admin/discounts','admin/display','admin/slideshow'].includes(route)
+  return role==='owner'&&['admin/staff','admin/settings','admin/content','admin/discounts','admin/display','admin/slideshow'].includes(route)
 }
 
 export function accessStatus(role,error){

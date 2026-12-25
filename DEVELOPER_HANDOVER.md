@@ -10,6 +10,8 @@ The repository is one React single-page application built by Vite. Root-level co
 | --- | --- | --- |
 | Storefront | `main.jsx`, `storefront.js`, `business.js`, `shopSettings.js` | Navigation, public shop state, settings and fallbacks. Use the dashboard for live content. |
 | Discovery | `Finder.jsx`, `finder.js`, `collections.js`, `homeSections.js` | Rule-based matching, collections and homepage selection |
+| Photo search | `PhotoSearch.jsx`, `visualMatch.js` | Browser decoding and comparison against loaded catalogue covers. No query photo is uploaded or persisted. |
+| Customer pages | `ContentManager.jsx`, `StorePages.jsx` | Owner editor, shared preview, published pages and business contact links |
 | Data boundary | `productStore.js`, `staffEnvironment.js`, `practice.js` | Supabase client, environment checks, preview request restrictions and local practice |
 | Catalogue | `ProductAdmin.jsx`, `gallery.js`, `BulkAdd.jsx`, `photoReader.js` | Editor, photo galleries, batch import and OCR. Vite serves matching OCR assets under /ocr. Review detected text before saving. |
 | Store management | `BusinessSettings.jsx`, `HomeDisplay.jsx`, `SlideshowAdmin.jsx`, `Discounts.jsx` | Public identity, merchandising and offers |
@@ -52,6 +54,14 @@ The SQL files are the schema history. Inspect the newest definition of each func
 5. After explicit approval, apply only reviewed pending files in order. Record filename, target, operator, time, result and related commit in the release record. Verify policies with allowed and denied operations in isolation. Do not paste real secrets into tracked SQL, issue comments or shared query history.
 
 Recent sequence after catalogue and order setup is business settings → displays → Trash → Stage 6C → branding → staff → custom roles → revoked staff → session security → checkout limits. The last file at this baseline is `20261226000100_checkout_limits.sql`, already reported applied. The handover changes require no SQL.
+
+### Stage 7B customer pages
+
+`20261227000100_content_pages.sql` follows checkout limits and has been applied to Hbee-dev. Do not rerun it there. The migration creates five unpublished drafts. RLS allows only an active Owner to read the table and grants no direct browser writes. The `edit_content` RPC checks Owner access, structure, limits and revision. A stale save returns 40001. The `store_pages` RPC returns only published documents, even for signed-in callers. Routes are `#admin/content` and `#info/<slug>` for about, contact, faq, care and size. No new server secret is required.
+
+Run `npm test` and `npm run test:demo`. Verify signed-out links, mobile editing, access denial and draft isolation. If necessary unpublish pages first, then roll back to the preceding app while retaining the table and drafts. Never discard Owner content to roll back a UI change.
+
+Photo search uses a temporary object URL and centre-cropped 48 × 48 pixel samples. The browser scores colour distribution, edge location and direction in batches. Unavailable covers sort last. Keep matching limited to the existing storefront selection. Do not log reference images or add upload providers without review. Test ranking with `node tests/visualMatch.mjs`. Test real camera formats and diverse covers on phones before rollout.
 
 ## Identity and permissions
 

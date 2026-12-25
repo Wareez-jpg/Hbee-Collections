@@ -13,6 +13,7 @@ import Orders,{orderAdmin} from './Orders'
 import {DisplayEditor} from './HomeDisplay'
 import Discounts from './Discounts'
 import BusinessSettings from './BusinessSettings'
+import ContentManager from './ContentManager'
 import SlideshowAdmin from './SlideshowAdmin'
 import {collections,groupFor,unassigned} from './collections'
 import React,{useEffect,useState} from 'react'
@@ -337,6 +338,7 @@ export default function ProductAdmin({route}){
       status==='denied'?<p>Access denied. Your staff account may be pending or revoked. Contact the Owner.</p>:
       status==='approved'?<>
         {!permitted?<section><h2>Access denied</h2><p>Your role cannot open this section.</p><a href="#admin">Back to dashboard</a></section>:
+        route==='admin/content'?<ContentManager key={user.id}/>:
         route==='admin/staff'?<Staff/>:route==='admin/discounts'?<Discounts/>:route==='admin/display'?<DisplayEditor/>:route==='admin/slideshow'?<SlideshowAdmin back={()=>{location.hash='admin/settings'}}/>:route==='admin/settings'?<BusinessSettings/>:orders?<Orders key={role} owner={owner} reference={reference} back={()=>{location.hash="admin"}}/>:owner&&gallery?<SlideshowAdmin back={()=>setGallery(false)}/>:<>
           <AdminWelcome key={user.id} user={user} profile={profile} onSave={setProfile}/>
           <AccountSecurity key={'security-'+user.id} user={user}/>
@@ -345,6 +347,7 @@ export default function ProductAdmin({route}){
           {owner&&<>
           <button className="galleryLink" onClick={()=>{location.hash='admin/staff'}}>Staff &amp; Permissions <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/settings'}}>Business settings <ChevronRight size={18}/></button>
+          <button className="galleryLink" onClick={()=>{location.hash='admin/content'}}>Content Management <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>{location.hash='admin/display'}}>Featured products, new arrivals &amp; banners <ChevronRight size={18}/></button>
           <button className="galleryLink" onClick={()=>setGallery(true)}>Homepage slideshow <ChevronRight size={18}/></button>
           {canPractise&&<button className="galleryLink" onClick={()=>switchPractice(!practising)}>

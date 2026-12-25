@@ -1,0 +1,25 @@
+.pageLinks,.productGuides,.pageButtons{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}
+.pageLinks{width:100%;border-top:1px solid #f2ce7844;justify-content:center;padding-top:14px;color:var(--gold)}
+.pageLinks a,.productGuides a,.contactDetails a,.pageButtons button{display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.productGuides a,.contactDetails a{text-decoration:underline;text-underline-offset:4px}
+.information{max-width:720px}
+.pageBody{line-height:1.7;overflow-wrap:anywhere;margin:24px 0}
+.pageBody h2{line-height:1.15;margin-bottom:18px}
+.pageBody h3{font-size:25px}
+.pageBody p{white-space:pre-line;margin:6px 0 16px}
+.pageBody .pageIntro{font-size:17px}
+.pageBody section,.pageBody details,.contactDetails{border-top:1px solid var(--line);padding:10px 0}
+.pageBody summary{display:flex;justify-content:space-between;align-items:center;gap:12px;font-weight:600;cursor:pointer;min-height:44px}
+.pageBody summary::-webkit-details-marker{display:none}
+.pageBody summary svg{flex-shrink:0}
+.pageBody details[open] svg{transform:rotate(45deg)}
+.contactDetails{display:grid;justify-items:start}
+.contentManager h2{margin-top:18px}
+.contentManager select{min-width:0;max-width:100%}
+.contentManager .pagePart{border:1px solid var(--line);border-radius:12px;padding:0 16px;margin-bottom:14px}
+.contentManager .pageButtons{gap:10px;margin:14px 0}
+.pageButtons button{justify-content:center;min-width:44px}
+.contentManager .pageButtons .danger{margin-left:auto}
+.contentManager textarea{resize:vertical}
+.contentManager .pageBody{border-block:1px solid var(--line);padding:16px 0}
+@media(max-width:520px){.pageLinks{gap:0 16px}.contentManager .row{flex-wrap:wrap}}

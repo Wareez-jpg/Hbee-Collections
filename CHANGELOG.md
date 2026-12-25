@@ -4,6 +4,15 @@ Milestones are ordered by Git history. Commit references identify earlier releas
 
 ## Unreleased
 
+## Stage 7B · Customer pages and visual search
+
+- Applied `20261227000100_content_pages.sql` to Hbee-dev. The public reader returned zero pages before release. Owner review and publication remain separate.
+
+- Added Owner-only content management for five pages, with private drafts, previews, optimistic updates and independent publication. Requires the content pages migration.
+- Added browser-only photo matching on cover images, clearer product filters, homepage shortcuts and links to published customer guides.
+
+## Developer handover · 745e19f
+
 - Added a disposable demo command and a smoke test for three roles, catalogue access and order visibility. Blocked outbound owner mail in ephemeral mode.
 - Corrected the development guide to distinguish live diagnostics from isolated testing. Documented server settings, ownership transfer, recovery, change standards and future plans. Retained existing connected commands.
 - No hosted migration, visual redesign, payment activation or ownership change is required for these updates.

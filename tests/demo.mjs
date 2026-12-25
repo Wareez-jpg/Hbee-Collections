@@ -43,6 +43,15 @@ try{
     assert.equal(profile.role,role)
     const orders=await request('/rest/v1/orders',undefined,access_token)
     assert.equal(orders.length,role==='developer'?0:1)
+    const pages=await request('/rest/v1/content_pages',undefined,access_token)
+    assert.equal(pages.length,role==='owner'?5:0)
+    if(role==='owner'){
+      const contact=pages.find(page=>page.slug==='contact')
+      const live=await request('/rest/v1/rpc/edit_content',{
+        page_slug:'contact',expected:contact.revision,operation:'publish',document:contact.draft
+      },access_token)
+      assert.deepEqual(await request('/rest/v1/rpc/store_pages',{}),{contact:live.published})
+    }
   }
   console.log('PASS: demo startup, sample catalogue, three local sign-ins and order visibility')
 }finally{

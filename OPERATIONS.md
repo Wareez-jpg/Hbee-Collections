@@ -6,6 +6,17 @@ Use the [local demo](README.md#quick-start) for training. The business dashboard
 
 Use Business settings for the store identity, artwork and public contact details. Check the storefront signed out after changes. Use product and bulk editors for gold and silver. Silver has no gold karat field or assumed fineness. For finder recommendations, review stock, price and finder tags. The finder uses local rules and budgets in NGN. No AI provider is required.
 
+## Customer pages
+
+1. Sign in as Owner and open **Content Management**. Select About, Contact, FAQs, Jewellery care or Size guide. Review the starter copy before making it public.
+2. Edit the title and introduction. Add up to twelve sections or questions. Use the arrows to change their order. Plain text preserves line breaks. HTML is displayed as text. Contact details follow Business settings automatically.
+3. Use **Preview page**, then **Save draft** to keep changes private. Save before navigating away. **Publish** makes the current edits visible to customers after confirmation. A subsequent draft leaves the published version intact.
+4. Check the footer and the individual page in a signed-out window. Published size and care guides also appear beside products. To remove a page, save pending edits and select **Unpublish**. This retains the draft. There is no version history. If another session saved first, copy unsaved text before reloading.
+
+## Photo search
+
+Use a centred JPEG, PNG or WebP image up to 12 MB. Choose a photo or use the camera where the device offers it. Search sorts available covers in the current selection by visual similarity. Text and category filters still apply. Clear the photo to return to normal ordering. Backgrounds, lighting and cropping affect results. This cannot verify identity, purity, material or value.
+
 ## Homepage merchandising and product removal
 
 In Admin → Featured products, new arrivals & banners, choose and reorder up to

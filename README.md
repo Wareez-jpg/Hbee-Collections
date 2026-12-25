@@ -24,6 +24,12 @@ Open the [shop](http://127.0.0.1:5186/) or [staff login](http://127.0.0.1:5186/#
 
 Check that the Owner sees Staff & Permissions, Sales can open orders and Developer sees system health. Sign out between accounts. Ctrl+C stops the demo. Restarting resets the database. Browser preferences and bag contents may persist until you clear site data. Never reuse these credentials elsewhere.
 
+## Stage 7B local review
+
+In the demo, sign in as Owner and open **Content Management**. The five starter pages are private. Preview a page and publish it locally to see the footer link. See [Operations](OPERATIONS.md#customer-pages) for editing and removing pages.
+
+From the Owner dashboard select **Open practice catalogue** and choose **Search by photo**. Try `public/hero.png` against the fictional necklace. For multiple pieces, exit practice mode and publish several fictional products with distinct covers on the disposable server. Compare a close-up against those covers. The browser keeps the reference photo in memory. No image provider, new credentials or payment setup is required.
+
 ## Commands and environments
 
 **Hbee-dev holds production data.** The name is historical. The connected preview uses the same project. Never use it as a disposable sandbox.
